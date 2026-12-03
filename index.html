@@ -395,7 +395,7 @@
       <div class="main-effect-layer" id="main-effect-layer"></div>
     </div>
     <div class="face-hint">
-      <span><span class="k3">●</span> 머리를 톡 누르면 반응하고, 누른 채 문지르면 쓰다듬기 · <span class="k2">●</span> 볼을 당기면 잡아당겨져요 — 놓으면 원래대로</span>
+      <span><span class="k3">●</span> 머리를 톡 누르면 반응하고, 길게 누르거나 문지르면 쓰다듬기 · <span class="k2">●</span> 볼을 당기면 잡아당겨져요 — 놓으면 원래대로</span>
     </div>
   </div>
 </section>
@@ -1862,9 +1862,11 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     const lr = layer.getBoundingClientRect();
     return { x: p.x + (cr.left - lr.left), y: (canvas.clientHeight - p.y) + (cr.top - lr.top) };
   };
-  const spawnHeart = (boneName) => {
+  const moveTo = (a, at) => { if (at) { const r = layer.getBoundingClientRect(); a.x = at.x - r.left; a.y = at.y - r.top; } };
+  const spawnHeart = (boneName, at) => {
     const a = anchor(boneName);
     if (!a || layer.childElementCount > 14) return;
+    moveTo(a, at);
     const count = 1 + Math.floor(Math.random() * 2);
     for (let i = 0; i < count; i++) {
       const el = document.createElement('span');
@@ -1879,9 +1881,10 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       layer.appendChild(el);
     }
   };
-  const spawnStars = (boneName) => {
+  const spawnStars = (boneName, at) => {
     const a = anchor(boneName);
     if (!a) return;
+    moveTo(a, at);
     const count = MAIN_STAR_COUNT_MIN + Math.floor(Math.random() * (MAIN_STAR_COUNT_MAX - MAIN_STAR_COUNT_MIN + 1));
     for (let i = 0; i < count; i++) {
       const angle = (-90 + (Math.random() - 0.5) * 150) * Math.PI / 180;
@@ -1974,6 +1977,16 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     const boneName = pressedBone(p.x, p.y);
     press = { x: p.x, y: p.y, boneName, petting: false };
     if (!boneName) return;
+    if (boneName === cfg.hitBone) {                        // 길게 누르면 쓰다듬기
+      const st = press;
+      st.last = p;
+      setTimeout(() => {
+        if (disposed || press !== st || st.petting || player.paused) return;
+        st.petting = true;
+        startPet();
+        startHeartTimer(st);
+      }, MAIN_LONG_PRESS_MS);
+    }
     const off = offsets.get(boneName);
     if (off) off.dragging = true;                          // 드래그 중엔 스프링이 이 뼈를 건드리지 않게
     if (boneName === cfg.dragBone) startPull();            // 볼을 잡고 있는 동안 pull 모션 반복
@@ -2012,7 +2025,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
         if (tb) { const tp = mainBonePose(tb); tp.x = off.baseX; tp.y = off.baseY; }   // hit 키프레임을 덮어쓰지 않게 바로 원위치
         off.x = 0; off.y = 0; off.vx = 0; off.vy = 0; off.active = false;
       }
-      if (isHitBone) { playHit(); spawnStars(boneName); }
+      if (isHitBone) { playHit(); spawnStars(boneName, p); }
       releaseAll();
       return;
     }
@@ -2035,17 +2048,23 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       onPressEnd(e);
       return;
     }
+    press.last = p;
     if (press.boneName && press.boneName === cfg.hitBone) {
       if (!press.petting && Math.hypot(p.x - press.x, p.y - press.y) >= MAIN_TAP_MOVE_THRESHOLD) {
         press.petting = true;                              // 정수리를 누른 채 움직이면 쓰다듬기
         startPet();
-        spawnHeart(press.boneName);
-        lastHeartAt = performance.now();
-      } else if (press.petting) {
-        const nowMs = performance.now();
-        if (nowMs - lastHeartAt > MAIN_PET_HEART_INTERVAL_MS) { spawnHeart(press.boneName); lastHeartAt = nowMs; }
+        startHeartTimer(press);
       }
     }
+  };
+  const startHeartTimer = (st) => {                        // 가만히 있어도 하트, 머리 영역 안에서만
+    const tick = () => {
+      if (disposed || press !== st) { clearInterval(timer); return; }
+      if (player.paused) return;
+      if (pressedBone(st.last.x, st.last.y) === st.boneName) spawnHeart(st.boneName, st.last);
+    };
+    const timer = setInterval(tick, MAIN_PET_HEART_INTERVAL_MS);
+    tick();
   };
   const onBlur = () => {
     press = null;
@@ -2261,6 +2280,7 @@ const MAIN_TAP_MOVE_THRESHOLD = 10;
 const MAIN_SPRING_STIFFNESS = 520; // 낮출수록 느릿하게 출렁입니다 (이전 620)
 const MAIN_SPRING_DAMPING = 10;    // 낮출수록 더 오래, 크게 출렁입니다 (이전 18)
 // 쓰다듬는 동안 하트가 나오는 최소 간격(ms) — 포인터 이동 이벤트마다 나오면 너무 정신없어서 조절합니다.
+const MAIN_LONG_PRESS_MS = 300;   // 머리를 이 시간 이상 누르고 있으면 안 움직여도 쓰다듬기 (더 짧게 떼면 hit)
 const MAIN_PET_HEART_INTERVAL_MS = 350;
 // 톡 칠 때 터지는 별(갤러리와 동일): 5~8개가 55~150px까지 튀어 나갑니다.
 const MAIN_STAR_COUNT_MIN = 5;
@@ -2829,6 +2849,17 @@ function setupMainHitPoint(player) {
     mainLog('onPressStart', { boneName, point: p });
     if (!boneName) return;
 
+    if (boneName === MAIN_CHARACTER.hitBone) {   // 길게 누르면 쓰다듬기
+      const st = mainPressState;
+      st.last = p;
+      setTimeout(() => {
+        if (mainPressState !== st || st.petting || player.paused) return;
+        st.petting = true;
+        startMainPetHold(player);
+        startHeartTimer(st);
+      }, MAIN_LONG_PRESS_MS);
+    }
+
     // 지금 잡은 뼈를 "드래그 중" 상태로 표시해서, 물리 루프가 이 뼈의 위치를
     // 건드리지 않고 SpinePlayer 기본 드래그 기능에 맡기도록 합니다.
     const off = mainOffsets.get(boneName);
@@ -2892,7 +2923,7 @@ function setupMainHitPoint(player) {
         if (isHitBone) {
           mainLog('onPressEnd: 히트 리액션 재생', boneName);
           playMainHitReaction(player, boneName);
-          spawnMainStarBurst(player, boneName); // 갤러리와 같은 별 이펙트
+          spawnMainStarBurst(player, boneName, p); // 갤러리와 같은 별 이펙트
         }
         releaseAllDraggedBones();
         return;
@@ -2929,20 +2960,25 @@ function setupMainHitPoint(player) {
     // 참고 사이트(볼루록 갤러리)와 같은 방식: 전환 순간 pet 모션 반복 재생을 시작하고,
     // 쓰다듬는 동안 하트가 일정 간격으로 떠오릅니다.
     const st = mainPressState;
+    st.last = p;   // 하트는 타이머가 이 위치에서 만듭니다
     if (st.boneName && st.boneName === MAIN_CHARACTER.hitBone) {
       if (!st.petting && Math.hypot(p.x - st.x, p.y - st.y) >= MAIN_TAP_MOVE_THRESHOLD) {
         st.petting = true;
         startMainPetHold(player);
-        spawnMainHeart(player, st.boneName);
-        mainLastPetHeartAt = performance.now();
-      } else if (st.petting) {
-        const nowMs = performance.now();
-        if (nowMs - mainLastPetHeartAt > MAIN_PET_HEART_INTERVAL_MS) {
-          spawnMainHeart(player, st.boneName);
-          mainLastPetHeartAt = nowMs;
-        }
+        startHeartTimer(st);
       }
     }
+  };
+
+  // 쓰다듬기가 시작되면 커서가 가만히 있어도 일정 간격으로 하트가 나옵니다. 커서가 머리 영역 안에 있을 때만 생성합니다.
+  const startHeartTimer = (st) => {
+    const tick = () => {
+      if (mainPressState !== st) { clearInterval(timer); return; }   // 손을 떼면 종료
+      if (player.paused) return;
+      if (getMainPressedBoneName(player, st.last.x, st.last.y) === st.boneName) spawnMainHeart(player, st.boneName, st.last);
+    };
+    const timer = setInterval(tick, MAIN_PET_HEART_INTERVAL_MS);
+    tick();
   };
 
   canvas.addEventListener('mousedown', onPressStart);
@@ -3066,9 +3102,10 @@ function mainEffectAnchor(player, boneName) {
   };
 }
 
-function spawnMainHeart(player, boneName) {
+function spawnMainHeart(player, boneName, at) {
   const a = mainEffectAnchor(player, boneName);
   if (!a) return;
+  if (at) { const r = a.layer.getBoundingClientRect(); a.x = at.x - r.left; a.y = at.y - r.top; }   // 커서 위치에서 생성
   if (a.layer.childElementCount > 14) return; // 혹시 너무 많이 쌓이면 이번 하트는 건너뜁니다
   const count = 1 + Math.floor(Math.random() * 2);
   for (let i = 0; i < count; i++) {
@@ -3086,9 +3123,10 @@ function spawnMainHeart(player, boneName) {
 }
 
 // 정수리를 톡 쳤을 때: 위쪽 150° 부채꼴로 별이 터져 나갑니다. 개수/거리는 위쪽 MAIN_STAR_* 상수로 조절해요.
-function spawnMainStarBurst(player, boneName) {
+function spawnMainStarBurst(player, boneName, at) {
   const a = mainEffectAnchor(player, boneName);
   if (!a) return;
+  if (at) { const r = a.layer.getBoundingClientRect(); a.x = at.x - r.left; a.y = at.y - r.top; }   // 누른 위치에서 생성
   const count = MAIN_STAR_COUNT_MIN + Math.floor(Math.random() * (MAIN_STAR_COUNT_MAX - MAIN_STAR_COUNT_MIN + 1));
   for (let i = 0; i < count; i++) {
     const angle = (-90 + (Math.random() - 0.5) * 150) * Math.PI / 180;
