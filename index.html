@@ -2282,7 +2282,6 @@ let mainAnimationNames = [];
 let mainPressState = null; // { x, y, boneName, petting } — 실제로 어떤 뼈를 누르기 시작했는지 상태 (petting: 쓰다듬기로 넘어갔는지)
 let mainPetHold = null;    // { backTo } — 쓰다듬는 동안 재생 중인 pet 모션의 정리 정보
 let mainLastPetHeartAt = 0; // 마지막으로 하트를 만든 시각(performance.now) — 하트 간격 조절용
-let mainBoxStatic = null;           // 눌림 판정 영역(바운딩박스)을 로딩 직후 위치에 고정해 둔 것: [{bone, poly}]
 let mainDrag = null;               // 볼 당기는 중: { boneName, cx, cy, gx, gy, lastX, lastY, has } (cx,cy = 커서 client 좌표)
 const mainPinnedHome = new Map();   // 고정할 점의 첫 위치: boneName -> {x,y} (뼈 월드 좌표)
 const mainOffsets = new Map();    // boneName -> {x,y,vx,vy,baseX,baseY,dragging} (스프링)
@@ -2333,7 +2332,6 @@ async function initMainSpine() {
       if (mainBoxBones.length) mainHeadBounds = new spine.SkeletonBounds();
       // 스프링/스쿼시 물리를 매 프레임 계산합니다.
       startMainPhysicsLoop(player);
-      captureMainBoxStatic(player);
       // 마우스 시선 따라가기: 누르는 중 / 드래그·스프링 복귀 중에는 상호작용 코드에 양보합니다.
       if (MAIN_CHARACTER.lookAt) {
         const lookBone = MAIN_CHARACTER.lookAt.bone || 'atama';
@@ -2555,9 +2553,6 @@ function mainBoxHitBone(player, clientX, clientY) {
     if (!(rect.width > 0)) return null;
     const pt = new spine.Vector3(clientX - rect.left, clientY - rect.top, 0);
     renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
-    if (mainBoxStatic) {   // 머리/볼 영역은 움직이지 않는 고정 영역으로 판정
-      for (const en of mainBoxStatic) if (mainHeadBounds.containsPoint(en.poly, pt.x, pt.y)) return en.bone;
-    }
     const test = () => {
       skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
       mainHeadBounds.update(skeleton, true);
@@ -2662,31 +2657,6 @@ function installMainPoseHook(player) {
     try { applyMainDragPose(player); } catch (err) { /* noop */ }
     return orig.apply(this, arguments);
   };
-}
-
-// 로딩 직후(시선 오프셋을 뺀 포즈)의 바운딩박스 다각형을 한 번 저장해 둡니다.
-function captureMainBoxStatic(player) {
-  let n = 0;
-  const go = () => {
-    if (++n < 4) { requestAnimationFrame(go); return; }
-    try {
-      if (!mainHeadBounds || !mainBoxBones.length) return;
-      const skeleton = player.skeleton;
-      const run = () => {
-        skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
-        mainHeadBounds.update(skeleton, true);
-        const boxes = mainHeadBounds.boundingBoxes, polys = mainHeadBounds.polygons, out = [];
-        for (const bone of mainBoxBones) {
-          const hint = bone.toLowerCase();
-          for (let i = 0; i < boxes.length; i++) if (String(boxes[i].name).toLowerCase().includes(hint)) out.push({ bone, poly: Array.from(polys[i]) });
-        }
-        return out;
-      };
-      const out = mainPrimaryLook ? mainPrimaryLook.withNeutralLook(run) : run();
-      if (out && out.length) mainBoxStatic = out;
-    } catch (err) { /* noop */ }
-  };
-  requestAnimationFrame(go);
 }
 
 function getEventPoint(e) {
