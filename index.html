@@ -2222,6 +2222,8 @@ const MAIN_CHARACTER = {
   //   머리가 마우스를 따라가도 도망가지 않습니다. 바운딩박스가 없는 뼈는 빨간 점 근처만 반응합니다.
   //   (false 로 두면 항상 빨간 점 근처로만 판정)
   useBoundingBox: true,
+  // 쓰다듬는 동안 머리 뼈가 커서를 따라가게 할지 (기본 꺼짐: pet 모션 그대로 재생)
+  followHeadWhilePetting: false,
   // 마우스 시선 따라가기 (nerjimaseyo 월페이퍼와 같은 방식). 끄려면 lookAt: null
   //   bone 뼈가 창 기준 마우스 위치 × rangeX/rangeY 만큼 움직이고, 톡/쓰다듬기/잡아당기기 중에는 자동으로 양보합니다.
   lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 },
@@ -2555,7 +2557,6 @@ function mainBoxHitBone(player, clientX, clientY) {
     renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
     if (mainBoxStatic) {   // 머리/볼 영역은 움직이지 않는 고정 영역으로 판정
       for (const en of mainBoxStatic) if (mainHeadBounds.containsPoint(en.poly, pt.x, pt.y)) return en.bone;
-      return null;
     }
     const test = () => {
       skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
@@ -2766,7 +2767,7 @@ function setupMainHitPoint(player) {
 
     // 볼(dragBone)을 잡는 순간, 잡고 있는 동안 반복 재생되는 전용 pull 모션을 시작합니다.
     if (boneName === MAIN_CHARACTER.dragBone) startMainPullHold(player);
-    beginMainDrag(boneName, p);   // 볼·머리 모두 누르고 있는 동안 커서를 따라갑니다 (놓으면 스프링 복귀)
+    if (boneName === MAIN_CHARACTER.dragBone || MAIN_CHARACTER.followHeadWhilePetting) beginMainDrag(boneName, p);   // 놓으면 스프링 복귀
   };
 
   // ★ 진짜 안전장치: getMainPressedBoneName()이 어떤 이유로든(SpinePlayer 내부
