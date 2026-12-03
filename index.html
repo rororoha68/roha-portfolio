@@ -2583,37 +2583,48 @@ function mainPointInPolygon(x, y, pts) {
   return inside;
 }
 
+// 바운딩박스의 월드 좌표 [{bone, poly}] (볼 → 머리 순).
+// 누르는 중 / 당기는 중 / 되돌아오는 중에는 뼈가 커서를 따라 움직이므로, 시작할 때의 박스를 그대로 돌려줘서 영역을 고정합니다.
+let mainBoxCache = null;
+function mainHitBoxes(player) {
+  if (mainBoxCache && (mainPressState || mainDrag || mainSpringAdd.size)) return mainBoxCache;
+  const skeleton = player.skeleton;
+  const collect = () => {
+    skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
+    mainHeadBounds.update(skeleton, true);
+    const boxes = mainHeadBounds.boundingBoxes, polys = mainHeadBounds.polygons, out = [];
+    for (const bone of mainBoxBones) {
+      const hint = bone.toLowerCase();
+      for (let i = 0; i < boxes.length; i++) if (String(boxes[i].name).toLowerCase().includes(hint)) out.push({ bone, poly: Array.from(polys[i]) });
+    }
+    return out;
+  };
+  mainBoxCache = mainPrimaryLook ? mainPrimaryLook.withNeutralLook(collect) : collect();
+  return mainBoxCache;
+}
+
 // 클릭 좌표가 어느 뼈의 바운딩박스 안인지 판정합니다. (시선이 움직이기 전 포즈 기준, 볼 → 머리 순)
 // ?hitbox 로 그려지는 면과 똑같은 변환(worldToScreen)으로 화면 좌표에서 비교합니다.
 // 반환: 뼈 이름 / null(박스 밖) / undefined(박스를 계산할 수 없음)
 function mainBoxHitBone(player, clientX, clientY) {
   try {
     if (!mainBoxBones.length || !mainHeadBounds) return undefined;
-    const skeleton = player.skeleton, renderer = player.sceneRenderer, canvas = player.canvas;
+    const renderer = player.sceneRenderer, canvas = player.canvas;
     const rect = canvas.getBoundingClientRect();
     const x = clientX - rect.left, y = clientY - rect.top;
     const v = new spine.Vector3(0, 0, 0);
-    const test = () => {
-      skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
-      mainHeadBounds.update(skeleton, true);
-      const boxes = mainHeadBounds.boundingBoxes, polys = mainHeadBounds.polygons;
-      if (!boxes.length) return undefined;
-      for (const bone of mainBoxBones) {
-        const hint = bone.toLowerCase();
-        for (let i = 0; i < boxes.length; i++) {
-          if (!String(boxes[i].name).toLowerCase().includes(hint)) continue;
-          const poly = Array.from(polys[i]), pts = [];
-          for (let k = 0; k + 1 < poly.length; k += 2) {
-            v.x = poly[k]; v.y = poly[k + 1]; v.z = 0;
-            renderer.camera.worldToScreen(v, canvas.clientWidth, canvas.clientHeight);
-            pts.push({ x: v.x, y: canvas.clientHeight - v.y });
-          }
-          if (mainPointInPolygon(x, y, pts)) return bone;
-        }
+    const list = mainHitBoxes(player);
+    if (!list.length) return undefined;
+    for (const { bone, poly } of list) {
+      const pts = [];
+      for (let k = 0; k + 1 < poly.length; k += 2) {
+        v.x = poly[k]; v.y = poly[k + 1]; v.z = 0;
+        renderer.camera.worldToScreen(v, canvas.clientWidth, canvas.clientHeight);
+        pts.push({ x: v.x, y: canvas.clientHeight - v.y });
       }
-      return null;
-    };
-    return mainPrimaryLook ? mainPrimaryLook.withNeutralLook(test) : test();
+      if (mainPointInPolygon(x, y, pts)) return bone;
+    }
+    return null;
   } catch (err) { console.warn('[Main] 바운딩박스 판정 실패:', err); return undefined; }
 }
 
@@ -2760,17 +2771,7 @@ function drawMainHitboxDebug(player) {
   let html = '';
   // 1) 바운딩박스 판정 영역 (볼=초록, 머리=빨강)
   if (mainHeadBounds && mainBoxBones.length) {
-    const collect = () => {
-      skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
-      mainHeadBounds.update(skeleton, true);
-      const boxes = mainHeadBounds.boundingBoxes, polys = mainHeadBounds.polygons, out = [];
-      for (const bone of mainBoxBones) {
-        const hint = bone.toLowerCase();
-        for (let i = 0; i < boxes.length; i++) if (String(boxes[i].name).toLowerCase().includes(hint)) out.push({ bone, poly: Array.from(polys[i]) });
-      }
-      return out;
-    };
-    const list = mainPrimaryLook ? mainPrimaryLook.withNeutralLook(collect) : collect();
+    const list = mainHitBoxes(player);
     (list || []).forEach((en) => {
       const pts = [];
       for (let i = 0; i + 1 < en.poly.length; i += 2) { const q = toScreen(en.poly[i], en.poly[i + 1]); pts.push(q.x.toFixed(1) + ',' + q.y.toFixed(1)); }
