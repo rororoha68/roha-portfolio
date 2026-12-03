@@ -153,6 +153,11 @@
   /* 쓰다듬기(pet) 하트 이펙트: 원 위에 얹히는 투명 레이어(포인터 이벤트는 통과시킵니다).
      쓰다듬는 동안 정수리 점 근처에서 하트가 부드럽게 위로 떠올라요. */
   .main-effect-layer{ position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 3; }
+  /* 라이브러리 대신 직접 그리는 컨트롤 점(볼/머리). 포인터 이벤트는 통과시킵니다. */
+  .main-dot-layer{ position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 3; }
+  .main-dot{ position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,70,70,0.28); border: 2px solid #ff4d4d; box-shadow: 0 0 0 1px rgba(0,0,0,0.35), 0 0 10px rgba(255,77,77,0.55); opacity: 0; will-change: transform; transition: opacity .2s ease, background .12s ease; }
+  .main-dot.ready{ opacity: 1; }
+  .main-dot.is-held{ background: rgba(255,70,70,0.6); }
   .main-star{
     position: absolute; top: 0; left: 0; font-size: 30px; color: #ffd166;
     text-shadow: 0 0 8px rgba(255,209,102,0.85);
@@ -2222,6 +2227,9 @@ const MAIN_CHARACTER = {
   //   머리가 마우스를 따라가도 도망가지 않습니다. 바운딩박스가 없는 뼈는 빨간 점 근처만 반응합니다.
   //   (false 로 두면 항상 빨간 점 근처로만 판정)
   useBoundingBox: true,
+  // 머리(hitBone) 빨간 점을 로딩 직후의 첫 위치에 고정합니다. 시선(lookAt)으로 머리가 움직여도 점은 따라가지 않아요.
+  //   (볼 점은 항상 볼 뼈를 따라다닙니다.) false 면 머리 점도 뼈를 따라 움직입니다.
+  pinHitDot: true,
   // 마우스 시선 따라가기 (nerjimaseyo 월페이퍼와 같은 방식). 끄려면 lookAt: null
   //   bone 뼈가 창 기준 마우스 위치 × rangeX/rangeY 만큼 움직이고, 톡/쓰다듬기/잡아당기기 중에는 자동으로 양보합니다.
   lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 },
@@ -2280,6 +2288,8 @@ let mainAnimationNames = [];
 let mainPressState = null; // { x, y, boneName, petting } — 실제로 어떤 뼈를 누르기 시작했는지 상태 (petting: 쓰다듬기로 넘어갔는지)
 let mainPetHold = null;    // { backTo } — 쓰다듬는 동안 재생 중인 pet 모션의 정리 정보
 let mainLastPetHeartAt = 0; // 마지막으로 하트를 만든 시각(performance.now) — 하트 간격 조절용
+let mainDrag = null;               // 볼 당기는 중: { boneName, cx, cy, gx, gy, lastX, lastY, has } (cx,cy = 커서 client 좌표)
+const mainPinnedHome = new Map();   // 고정할 점의 첫 위치: boneName -> {x,y} (뼈 월드 좌표)
 const mainOffsets = new Map();    // boneName -> {x,y,vx,vy,baseX,baseY,dragging} (스프링)
 
 async function initMainSpine() {
@@ -2301,7 +2311,8 @@ async function initMainSpine() {
     atlas: MAIN_CHARACTER.atlasUrl,
     animation: startAnim || undefined, // 미리 알아낸 이름으로 바로 재생 시작
     showControls: false,
-    controlBones: MAIN_CHARACTER.controlBones || [],
+    controlBones: [],   // 빨간 점과 볼 당기기는 라이브러리 대신 직접 그리고 처리합니다
+    interactive: false,
     // 원 안에서 어깨~머리 정도만 보이도록 확대하는 뷰포트. MAIN_CHARACTER.viewport가
     // 없으면 기본값(전체 애니메이션이 다 보이도록 자동 계산)으로 동작합니다.
     viewport: vp ? { x: vp.x, y: vp.y, width: vp.width, height: vp.height, padLeft: '4%', padRight: '4%', padTop: '10%', padBottom: '2%' } : undefined,
@@ -2314,6 +2325,7 @@ async function initMainSpine() {
       const start = startAnim || (anims.includes(MAIN_CHARACTER.idleAnimation) ? MAIN_CHARACTER.idleAnimation : anims[0]);
       mainIdleAnimation = start;
       forcePlay(player, start);
+      installMainPoseHook(player);
       // 컨트롤 뼈들의 "원래 자리"를 지금(셋업 포즈) 미리 스냅샷해둡니다. 드래그 도중이
       // 아니라 로딩 시점에 한 번만 캡처해두면, 어떤 뼈를 누르든(볼이든 정수리든) 항상
       // 정확한 원위치로 되돌릴 수 있습니다.
@@ -2338,6 +2350,7 @@ async function initMainSpine() {
         });
         mainLookHandles.push(mainPrimaryLook);
       }
+      startMainDots(player);
     },
     error: function (player, msg) {
       console.error('[Spine] 메인 캐릭터 로딩 실패:', msg);
@@ -2480,7 +2493,7 @@ function mainClosestControlBoneName(player, clientX, clientY) {
       const bone = skeleton.findBone(name);
       if (!bone) { results.push({ name, found: false }); return; }
       try {
-        const world = mainBoneWorld(bone);
+        const world = mainDotWorld(skeleton, name);
         if (!world) { results.push({ name, error: 'no world position (bone.appliedPose missing)' }); return; }
         p.x = skeleton.x + world.x; p.y = skeleton.y + world.y; p.z = 0;
         renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
@@ -2570,9 +2583,118 @@ function getMainPressedBoneName(player, clientX, clientY) {
   if (nearDot && nearDot === MAIN_CHARACTER.dragBone) result = nearDot;
   if (!result) result = mainBoxHitBone(player, clientX, clientY);
   if (!result) result = nearDot;
-  if (!result) result = mainLegacySelectedBoneName(player);
   mainLog('getMainPressedBoneName 최종 결과:', result);
   return result;
+}
+
+// 화면(client) 좌표 → 뼈 월드 좌표
+function mainScreenToWorld(player, clientX, clientY) {
+  try {
+    const skeleton = player && player.skeleton, renderer = player && player.sceneRenderer, canvas = player && player.canvas;
+    if (!skeleton || !renderer || !renderer.camera || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!(rect.width > 0)) return null;
+    const pt = new spine.Vector3(clientX - rect.left, clientY - rect.top, 0);
+    renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
+    return { x: pt.x, y: pt.y };
+  } catch (err) { return null; }
+}
+
+// 점이 그려질/눌릴 월드 위치: 고정된 점은 첫 위치, 아니면 뼈의 현재 위치
+function mainDotWorld(skeleton, name) {
+  const home = mainPinnedHome.get(name);
+  if (home) return home;
+  return mainBoneWorld(skeleton.findBone(name));
+}
+
+// 볼을 커서 위치로 놓습니다(부모 기준 로컬 좌표로 변환). 커서가 캔버스 밖이어도 동작합니다.
+function applyMainDragPose(player) {
+  const d = mainDrag;
+  if (!d) return;
+  const skeleton = player && player.skeleton;
+  const bone = skeleton && skeleton.findBone(d.boneName);
+  if (!bone) return;
+  const cur = mainScreenToWorld(player, d.cx, d.cy);
+  if (!cur) return;
+  let lx = cur.x + d.gx, ly = cur.y + d.gy;
+  if (bone.parent) {
+    const pw = mainBoneWorld(bone.parent), m = mainBoneWorldMatrix(bone.parent);
+    if (!pw || !m) return;
+    const det = m.a * m.d - m.b * m.c;
+    if (Math.abs(det) < 1e-8) return;
+    const dx = lx - pw.x, dy = ly - pw.y;
+    lx = (m.d * dx - m.b * dy) / det;
+    ly = (-m.c * dx + m.a * dy) / det;
+  } else { lx -= skeleton.x || 0; ly -= skeleton.y || 0; }
+  if (!Number.isFinite(lx) || !Number.isFinite(ly)) return;
+  const pose = mainBonePose(bone);
+  pose.x = lx; pose.y = ly;
+  d.lastX = lx; d.lastY = ly; d.has = true;
+}
+
+// 매 프레임 '애니메이션 적용 직후, 월드 변환 직전'에 볼 위치를 커서로 덮어씁니다.
+// (pull_idle 같은 모션이 볼 뼈를 키프레임으로 움직여도 드래그 중에는 커서가 우선)
+function installMainPoseHook(player) {
+  const skeleton = player && player.skeleton;
+  if (!skeleton || skeleton.__mainPoseHook || typeof skeleton.updateWorldTransform !== 'function') return;
+  const orig = skeleton.updateWorldTransform;
+  skeleton.__mainPoseHook = true;
+  skeleton.updateWorldTransform = function () {
+    try { applyMainDragPose(player); } catch (err) { /* noop */ }
+    return orig.apply(this, arguments);
+  };
+}
+
+// 빨간 점(볼/머리)을 직접 그립니다. 볼 점은 뼈를 따라가고, pinHitDot 이면 머리 점은 첫 위치에 고정됩니다.
+function startMainDots(player) {
+  const stage = document.getElementById('main-spine-stage');
+  const effectLayer = document.getElementById('main-effect-layer');
+  if (!stage) return;
+  const layer = document.createElement('div');
+  layer.className = 'main-dot-layer';
+  stage.insertBefore(layer, effectLayer);
+  const dots = new Map();
+  (MAIN_CHARACTER.controlBones || []).forEach((name) => {
+    const el = document.createElement('span');
+    el.className = 'main-dot';
+    el.setAttribute('aria-hidden', 'true');
+    layer.appendChild(el);
+    dots.set(name, el);
+  });
+  const pinned = (MAIN_CHARACTER.pinHitDot && MAIN_CHARACTER.hitBone) ? [MAIN_CHARACTER.hitBone] : [];
+  const lookBone = MAIN_CHARACTER.lookAt ? (MAIN_CHARACTER.lookAt.bone || 'atama') : null;
+  const p = new spine.Vector3(0, 0, 0);
+  let ticks = 0;
+  const tick = () => {
+    requestAnimationFrame(tick);
+    ticks++;
+    const skeleton = player.skeleton, renderer = player.sceneRenderer, canvas = player.canvas;
+    if (!skeleton || !renderer || !renderer.camera || !canvas) return;
+    if (ticks >= 3) {
+      pinned.forEach((name) => {
+        if (mainPinnedHome.has(name)) return;
+        const w = mainBoneWorld(skeleton.findBone(name));
+        if (!w) return;
+        const lk = (mainPrimaryLook && lookBone === name) ? mainPrimaryLook.getWorldOffset() : { x: 0, y: 0 };   // 시선이 더해 둔 만큼은 뺍니다
+        mainPinnedHome.set(name, { x: w.x - lk.x, y: w.y - lk.y });
+      });
+    }
+    if (!mainOnscreen) return;
+    const cr = canvas.getBoundingClientRect(), lr = layer.getBoundingClientRect();
+    dots.forEach((el, name) => {
+      const w = mainDotWorld(skeleton, name);
+      if (!w) return;
+      p.x = skeleton.x + w.x; p.y = skeleton.y + w.y; p.z = 0;
+      renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
+      const x = p.x + (cr.left - lr.left);
+      const y = (canvas.clientHeight - p.y) + (cr.top - lr.top);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) translate(-50%,-50%)';
+      el.classList.add('ready');
+      el.classList.toggle('is-held', !!(mainPressState && mainPressState.boneName === name));
+    });
+  };
+  requestAnimationFrame(tick);
 }
 
 function getEventPoint(e) {
@@ -2611,47 +2733,32 @@ function setupMainHitPoint(player) {
   if (!canvas) return;
   if (!mainBoxBones.length && (!MAIN_CHARACTER.controlBones || !MAIN_CHARACTER.controlBones.length)) return;
 
-  // ★ 버그였던 지점(재발): onPressMove가 원 밖으로 나간 걸 감지해서 onPressEnd를
-  //   불러도, 그건 "우리 쪽" 상태(mainOffsets의 dragging 플래그, 스프링 등록)만
-  //   정리할 뿐입니다. SpinePlayer 라이브러리 자신도 내부적으로 "지금 이 컨트롤
-  //   뼈를 마우스가 누르고 있다"는 상태를 따로 갖고 있는데, 그건 실제 mouseup/
-  //   touchend 이벤트가 라이브러리의 리스너에 도달해야만 풀립니다. 우리가
-  //   window에 걸어둔 mousemove 리스너는 "이 좌표가 원 밖이다"라고 판단만 할 뿐
-  //   실제 mouseup 이벤트를 만들어내지 않으므로, 마우스 버튼을 계속 누른 채로
-  //   원 밖에 나갔다가 다시 원 안으로 들어오면 라이브러리는 여전히 "드래그 중"
-  //   상태라 커서를 계속 따라가며 컨트롤 뼈를 움직였습니다(우리 스프링 물리와
-  //   뒤섞여 매 프레임 덮어써짐 → "점이 계속 따라오는" 현상). 그래서 원 밖으로
-  //   나가는 순간, 실제로 손을 뗀 것처럼 mouseup/touchend를 합성해서 canvas·
-  //   document·window에 직접 쏴줘서 라이브러리 자신의 드래그도 확실히 끝나도록
-  //   만듭니다.
-  const forceReleaseLibraryDrag = (e) => {
-    try {
-      if (e.changedTouches && e.changedTouches.length) {
-        const t = e.changedTouches[0];
-        let touch = t;
-        try {
-          touch = new Touch({
-            identifier: t.identifier, target: canvas,
-            clientX: t.clientX, clientY: t.clientY,
-            screenX: t.screenX, screenY: t.screenY,
-            pageX: t.pageX, pageY: t.pageY
-          });
-        } catch (touchCtorErr) { /* 일부 브라우저는 Touch 생성자가 없어서 원본 touch를 그대로 씀 */ }
-        const touchInit = { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [touch] };
-        canvas.dispatchEvent(new TouchEvent('touchend', touchInit));
-        window.dispatchEvent(new TouchEvent('touchend', touchInit));
-      } else {
-        const mouseInit = { bubbles: true, cancelable: true, clientX: e.clientX, clientY: e.clientY, button: 0, buttons: 0 };
-        canvas.dispatchEvent(new MouseEvent('mouseup', mouseInit));
-        document.dispatchEvent(new MouseEvent('mouseup', mouseInit));
-        window.dispatchEvent(new MouseEvent('mouseup', mouseInit));
-      }
-    } catch (err) {
-      mainLog('forceReleaseLibraryDrag: 합성 이벤트 실패', err);
-    }
+  // ★ 볼 당기기는 SpinePlayer(controlBones) 대신 직접 구현했습니다.
+  //   라이브러리 드래그는 캔버스 위에서만 마우스를 추적해서, 커서가 캔버스 밖으로 나가면 볼이 마지막
+  //   위치에 멈췄습니다. 이제는 window 의 mousemove/touchmove 로 커서를 계속 추적하고,
+  //   installMainPoseHook 이 매 프레임 볼 뼈를 커서 위치로 놓습니다. 놓으면 finishMainDrag 가 마지막
+  //   위치를 확정하고, 기존 스프링이 거기서부터 제자리로 되돌립니다.
+  const beginMainDrag = (boneName, p) => {
+    mainDrag = null;
+    const bone = player.skeleton.findBone(boneName);
+    const world = mainBoneWorld(bone);
+    const cur = mainScreenToWorld(player, p.x, p.y);
+    if (!bone || !world || !cur) return;
+    // 잡은 지점과 뼈 중심의 차이를 기억해서, 잡는 순간 볼이 커서로 튀지 않게 합니다.
+    mainDrag = { boneName, cx: p.x, cy: p.y, gx: world.x - cur.x, gy: world.y - cur.y, lastX: 0, lastY: 0, has: false };
+  };
+  const finishMainDrag = () => {
+    const d = mainDrag;
+    mainDrag = null;
+    if (!d || !d.has) return;
+    const b = player.skeleton.findBone(d.boneName);
+    if (!b) return;
+    const bp = mainBonePose(b);
+    bp.x = d.lastX; bp.y = d.lastY;
   };
 
   const onPressStart = (e) => {
+    if (e.type === 'mousedown' && e.button !== 0) return;   // 왼쪽 버튼만
     const p = getEventPoint(e);
     if (!mainPointInCircle(p.x, p.y)) return;   // 보이는 원 밖(사각형 모서리)에서 시작한 누르기는 무시
     const boneName = getMainPressedBoneName(player, p.x, p.y);
@@ -2666,7 +2773,7 @@ function setupMainHitPoint(player) {
     mainLog('onPressStart: dragging 설정', { boneName, hasOffsetEntry: !!off });
 
     // 볼(dragBone)을 잡는 순간, 잡고 있는 동안 반복 재생되는 전용 pull 모션을 시작합니다.
-    if (boneName === MAIN_CHARACTER.dragBone) startMainPullHold(player);
+    if (boneName === MAIN_CHARACTER.dragBone) { startMainPullHold(player); beginMainDrag(boneName, p); }
   };
 
   // ★ 진짜 안전장치: getMainPressedBoneName()이 어떤 이유로든(SpinePlayer 내부
@@ -2697,6 +2804,7 @@ function setupMainHitPoint(player) {
   const onPressEnd = (e) => {
     const pressState = mainPressState;
     mainPressState = null;
+    finishMainDrag();   // 마지막으로 따라간 위치를 확정 → 아래에서 그 자리부터 스프링으로 되돌아옵니다
 
     if (pressState && pressState.boneName) {
       const { x, y, boneName } = pressState;
@@ -2760,7 +2868,10 @@ function setupMainHitPoint(player) {
   //   ※ 누르기를 '시작'하는 건 원 안에서만 가능합니다. (사각형 캔버스의 모서리 빈 곳은 무시)
   const onPressMove = (e) => {
     if (!mainPressState) return;
+    // 창 밖에서 버튼을 놓아 mouseup 을 못 받은 경우: 버튼이 이미 떼어져 있으면 놓은 것으로 처리
+    if (e.type === 'mousemove' && e.buttons === 0) { onPressEnd(e); return; }
     const p = getEventPoint(e);
+    if (mainDrag) { mainDrag.cx = p.x; mainDrag.cy = p.y; }   // 원/캔버스 밖이어도 볼이 커서를 계속 따라갑니다
 
     // 정수리(hitBone)를 누른 채로 일정 거리 이상 움직이면 "톡"이 아니라 쓰다듬기로 전환합니다.
     // 참고 사이트(볼루록 갤러리)와 같은 방식: 전환 순간 pet 모션 반복 재생을 시작하고,
@@ -2785,19 +2896,7 @@ function setupMainHitPoint(player) {
   canvas.addEventListener('mousedown', onPressStart);
   canvas.addEventListener('touchstart', onPressStart, { passive: true });
   // 캔버스 밖에서 손을 떼는 경우까지 잡기 위해 window에도 걸어둡니다.
-  //   누른 채 원/캔버스 밖으로 나가서 뗀 경우, 라이브러리(SpinePlayer)는 mouseup 을 못 받아 "아직 드래그 중"으로
-  //   남을 수 있어서(다시 들어오면 버튼 없이도 커서를 따라옴), 우리 쪽 정리 뒤에 합성 mouseup 으로 끊어줍니다.
-  let synthRelease = false;
-  const onWindowMouseUp = (e) => {
-    if (synthRelease) return;                         // 우리가 합성해서 쏜 이벤트는 무시
-    const wasPressing = !!mainPressState;
-    onPressEnd(e);
-    if (wasPressing && e.target !== canvas) {
-      synthRelease = true;
-      try { forceReleaseLibraryDrag(e); } finally { synthRelease = false; }
-    }
-  };
-  window.addEventListener('mouseup', onWindowMouseUp);
+  window.addEventListener('mouseup', onPressEnd);
   window.addEventListener('touchend', onPressEnd, { passive: true });
   window.addEventListener('touchcancel', onPressEnd, { passive: true });
   // 누르고 있는 동안의 실시간 좌표 추적입니다. (쓰다듬기 판정/하트)
@@ -2807,6 +2906,7 @@ function setupMainHitPoint(player) {
   // 붙어있지 않도록 강제로 정리합니다.
   window.addEventListener('blur', () => {
     mainPressState = null;
+    finishMainDrag();
     if (mainPullHold) stopMainPullHold(player);
     if (mainPetHold) stopMainPetHold(player);
     releaseAllDraggedBones();
@@ -3037,6 +3137,7 @@ function startMainPhysicsLoop(player) {
 function applyMainProceduralEffects(player, dt) {
   const skeleton = player && player.skeleton;
   if (!skeleton) return;
+  applyMainDragPose(player);   // 훅이 못 도는 환경 대비 안전장치
 
   // 1) 볼(드래그) 스프링: 놓인 뒤 0을 향해 감쇠 진동하며 되돌아옵니다.
   //    (참고 사이트의 k=900 / damping=24, 세미-임플리싯 오일러 적분과 동일)
