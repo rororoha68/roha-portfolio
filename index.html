@@ -153,8 +153,11 @@
   /* 쓰다듬기(pet) 하트 이펙트: 원 위에 얹히는 투명 레이어(포인터 이벤트는 통과시킵니다).
      쓰다듬는 동안 정수리 점 근처에서 하트가 부드럽게 위로 떠올라요. */
   .main-effect-layer{ position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 3; }
+  /* main 캐릭터의 머리/볼 점 (원 밖까지 따라 나갑니다) */
+  .main-dot-layer{ position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; z-index: 4; }   /* 원 밖의 점은 가려짐 */
+  .main-dot{ position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 6px rgba(0,0,0,.45); transform: translate(-50%,-50%); }
   .main-star{
-    position: absolute; top: 0; left: 0; font-size: 30px; color: #ffd166;
+    position: absolute; top: 0; left: 0; font-size: 44px; color: #ffd166;
     text-shadow: 0 0 8px rgba(255,209,102,0.85);
     transform: translate(-50%,-50%); will-change: transform, opacity;
     animation: mainStarBurst .6s ease-out forwards;
@@ -164,7 +167,7 @@
     100%{ transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1) rotate(var(--rot)); opacity: 0; }
   }
   .main-heart{
-    position: absolute; top: 0; left: 0; font-size: 26px; color: #ff6f91;
+    position: absolute; top: 0; left: 0; font-size: 38px; color: #ff6f91;
     text-shadow: 0 0 8px rgba(255,111,145,0.85);
     transform: translate(-50%,-50%); will-change: transform, opacity;
     animation: mainHeartFloat .9s ease-out forwards;
@@ -3225,12 +3228,40 @@ function startMainPhysicsLoop(player) {
   requestAnimationFrame(loop);
 }
 
+// 머리/볼 점: 뼈의 화면 위치를 매 프레임 따라갑니다. 당겨서 원 밖으로 나가도 같이 따라갑니다.
+const mainDots = new Map();
+function updateMainDots(player) {
+  const stage = document.getElementById('main-spine-stage');
+  const skeleton = player.skeleton, renderer = player.sceneRenderer, canvas = player.canvas;
+  if (!stage || !skeleton || !renderer || !renderer.camera || !canvas) return;
+  const cr = canvas.getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  let dotLayer = stage.querySelector('.main-dot-layer');
+  if (!dotLayer) { dotLayer = document.createElement('div'); dotLayer.className = 'main-dot-layer'; stage.appendChild(dotLayer); }
+  MAIN_CHARACTER.controlBones.forEach((name) => {
+    const w = mainDotWorld(skeleton, name);
+    if (!w) return;
+    let el = mainDots.get(name);
+    if (!el) {
+      el = document.createElement('span');
+      el.className = 'main-dot';
+      el.style.background = name === MAIN_CHARACTER.hitBone ? '#ff6f91' : 'var(--ik)';
+      dotLayer.appendChild(el);
+      mainDots.set(name, el);
+    }
+    const p = new spine.Vector3(skeleton.x + w.x, skeleton.y + w.y, 0);
+    renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
+    el.style.left = (p.x + cr.left - sr.left - stage.clientLeft) + 'px';
+    el.style.top = (canvas.clientHeight - p.y + cr.top - sr.top - stage.clientTop) + 'px';
+  });
+}
+
 function applyMainProceduralEffects(player, dt) {
   const skeleton = player && player.skeleton;
   if (!skeleton) return;
   applyMainDragPose(player);   // 훅이 못 도는 환경 대비 안전장치
   stepMainSpringAdd(player, dt);
   drawMainHitboxDebug(player);
+  updateMainDots(player);
 
   // 1) 볼(드래그) 스프링: 놓인 뒤 0을 향해 감쇠 진동하며 되돌아옵니다.
   //    (참고 사이트의 k=900 / damping=24, 세미-임플리싯 오일러 적분과 동일)
