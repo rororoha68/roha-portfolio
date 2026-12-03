@@ -2284,6 +2284,7 @@ let mainAnimationNames = [];
 let mainPressState = null; // { x, y, boneName, petting } — 실제로 어떤 뼈를 누르기 시작했는지 상태 (petting: 쓰다듬기로 넘어갔는지)
 let mainPetHold = null;    // { backTo } — 쓰다듬는 동안 재생 중인 pet 모션의 정리 정보
 let mainLastPetHeartAt = 0; // 마지막으로 하트를 만든 시각(performance.now) — 하트 간격 조절용
+const mainSpringAdd = new Map();    // 놓은 뒤 되돌아오는 중인 뼈: boneName -> {dx,dy,vx,vy,bX,bY,wX,wY} (모션 값 위에 더해지는 '남은 변위')
 let mainDrag = null;               // 볼 당기는 중: { boneName, cx, cy, gx, gy, lastX, lastY, has } (cx,cy = 커서 client 좌표)
 const mainPinnedHome = new Map();   // 고정할 점의 첫 위치: boneName -> {x,y} (뼈 월드 좌표)
 const mainOffsets = new Map();    // boneName -> {x,y,vx,vy,baseX,baseY,dragging} (스프링)
@@ -2342,7 +2343,7 @@ async function initMainSpine() {
           isBusy: () => {
             if (mainPressState) return true;
             const o = mainOffsets.get(lookBone);
-            return !!(o && (o.dragging || o.active));
+            return !!(o && (o.dragging || o.active)) || mainSpringAdd.has(lookBone);
           }
         });
         mainLookHandles.push(mainPrimaryLook);
@@ -2610,7 +2611,38 @@ function mainDotWorld(skeleton, name) {
 }
 
 // 볼을 커서 위치로 놓습니다(부모 기준 로컬 좌표로 변환). 커서가 캔버스 밖이어도 동작합니다.
+function applyMainSpringAdd(player) {
+  if (!mainSpringAdd.size) return;
+  const skeleton = player && player.skeleton;
+  if (!skeleton) return;
+  mainSpringAdd.forEach((e, name) => {
+    if (mainDrag && mainDrag.boneName === name) return;
+    const bone = skeleton.findBone(name);
+    if (!bone) return;
+    if (name === MAIN_CHARACTER.hitBone) { try { lockLookConstraintMix(skeleton, name); } catch (err) { /* noop */ } }
+    const pz = mainBonePose(bone);
+    let bx, by;
+    if (e.wX !== null && pz.x === e.wX && pz.y === e.wY) { bx = e.bX; by = e.bY; } else { bx = pz.x; by = pz.y; }
+    pz.x = bx + e.dx; pz.y = by + e.dy;
+    e.bX = bx; e.bY = by; e.wX = pz.x; e.wY = pz.y;
+  });
+}
+function stepMainSpringAdd(player, dt) {
+  mainSpringAdd.forEach((e, name) => {
+    const ax = -MAIN_SPRING_STIFFNESS * e.dx - MAIN_SPRING_DAMPING * e.vx;
+    const ay = -MAIN_SPRING_STIFFNESS * e.dy - MAIN_SPRING_DAMPING * e.vy;
+    e.vx += ax * dt; e.vy += ay * dt;
+    e.dx += e.vx * dt; e.dy += e.vy * dt;
+    if (Math.abs(e.dx) < 0.05 && Math.abs(e.dy) < 0.05 && Math.abs(e.vx) < 0.05 && Math.abs(e.vy) < 0.05) {
+      const b = player.skeleton && player.skeleton.findBone(name);
+      if (b) { const pz = mainBonePose(b); if (e.wX !== null && pz.x === e.wX && pz.y === e.wY) { pz.x = e.bX; pz.y = e.bY; } }
+      mainSpringAdd.delete(name);
+    }
+  });
+}
+
 function applyMainDragPose(player) {
+  applyMainSpringAdd(player);
   const d = mainDrag;
   if (!d) return;
   const skeleton = player && player.skeleton;
@@ -2636,7 +2668,7 @@ function applyMainDragPose(player) {
     let bx, by;
     if (d.wX !== null && pz.x === d.wX && pz.y === d.wY) { bx = d.bX; by = d.bY; } else { bx = pz.x; by = pz.y; }
     pz.x = bx + dx; pz.y = by + dy;
-    d.bX = bx; d.bY = by; d.wX = pz.x; d.wY = pz.y;
+    d.bX = bx; d.bY = by; d.wX = pz.x; d.wY = pz.y; d.lastDX = dx; d.lastDY = dy;
     d.lastX = pz.x; d.lastY = pz.y; d.has = true;
     return;
   }
@@ -2763,6 +2795,7 @@ function setupMainHitPoint(player) {
   //   위치를 확정하고, 기존 스프링이 거기서부터 제자리로 되돌립니다.
   const beginMainDrag = (boneName, p) => {
     mainDrag = null;
+    mainSpringAdd.delete(boneName);
     const bone = player.skeleton.findBone(boneName);
     const world = mainBoneWorld(bone);
     const cur = mainScreenToWorld(player, p.x, p.y);
@@ -2775,6 +2808,10 @@ function setupMainHitPoint(player) {
     const d = mainDrag;
     mainDrag = null;
     if (!d || !d.has) return;
+    if (d.additive) {   // 모션 값 위에 더해 두었던 변위만 스프링으로 0까지 되돌립니다 (pull_end 같은 모션과 안 부딪힘)
+      mainSpringAdd.set(d.boneName, { dx: d.lastDX || 0, dy: d.lastDY || 0, vx: 0, vy: 0, bX: d.bX, bY: d.bY, wX: d.wX, wY: d.wY });
+      return;
+    }
     const b = player.skeleton.findBone(d.boneName);
     if (!b) return;
     const bp = mainBonePose(b);
@@ -2812,6 +2849,7 @@ function setupMainHitPoint(player) {
       const b = player.skeleton.findBone(name);
       const o = mainOffsets.get(name);
       if (!b || !o) { mainLog('releaseAllDraggedBones: 뼈/오프셋 항목 없음', { name, hasBone: !!b, hasOffset: !!o }); return; }
+      if (mainSpringAdd.has(name)) { o.dragging = false; return; }   // 더하기 방식 스프링이 담당
       const bp = mainBonePose(b);
       const strayed = Math.abs(bp.x - o.baseX) > 0.01 || Math.abs(bp.y - o.baseY) > 0.01;
       mainLog('releaseAllDraggedBones 점검', { name, boneX: bp.x, boneY: bp.y, baseX: o.baseX, baseY: o.baseY, strayed, wasDragging: o.dragging });
@@ -2862,6 +2900,7 @@ function setupMainHitPoint(player) {
           if (tapBone) { const tp = mainBonePose(tapBone); tp.x = off.baseX; tp.y = off.baseY; }
           off.x = 0; off.y = 0; off.vx = 0; off.vy = 0; off.active = false;
         }
+        mainSpringAdd.delete(boneName);
         if (isHitBone) {
           mainLog('onPressEnd: 히트 리액션 재생', boneName);
           playMainHitReaction(player, boneName);
@@ -3096,6 +3135,7 @@ function playMainReleaseReaction(player, boneName, { isDragBone } = {}) {
     } catch (err) { /* noop */ }
   }
 
+  if (mainSpringAdd.has(boneName)) return;   // 더하기 방식 스프링이 담당
   const bone = player.skeleton.findBone(boneName);
   let off = mainOffsets.get(boneName);
   if (bone && !off) {
@@ -3163,6 +3203,7 @@ function applyMainProceduralEffects(player, dt) {
   const skeleton = player && player.skeleton;
   if (!skeleton) return;
   applyMainDragPose(player);   // 훅이 못 도는 환경 대비 안전장치
+  stepMainSpringAdd(player, dt);
   drawMainHitboxDebug(player);
 
   // 1) 볼(드래그) 스프링: 놓인 뒤 0을 향해 감쇠 진동하며 되돌아옵니다.
