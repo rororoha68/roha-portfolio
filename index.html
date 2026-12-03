@@ -555,8 +555,9 @@
                  예) slime(메인 jsonUrl/atlasUrl) + roha(companions). 같은 스파인 좌표계로 그려진 파일이어야 하고,
                  위치가 맞도록 이 작업물의 viewport를 꼭 적어주세요. 카드 썸네일과 크게 보기 모두에 적용되며,
                  같은 이름의 모션이 있으면 함께 바뀝니다. 추가 스파인은 모션만 재생합니다(상호작용은 메인만).
-   lookAt: { bone: "atama", range: 50, smooth: 14, strength: 1 }   (선택) 캐릭터가 마우스를 따라보게 합니다.
-                 bone 뼈가 마우스 방향으로 range 한도 안에서 움직이며, 메인과 companions 모두에 적용됩니다.
+   lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 }   (선택) 캐릭터가 마우스를 따라보게 합니다. (nerjimaseyo 월페이퍼와 같은 방식)
+                 bone 뼈가 브라우저 창 기준 마우스 위치(-1~1)에 rangeX/rangeY를 곱한 만큼 움직이고(follow = 추종 속도),
+                 메인과 companions 모두에 적용됩니다. range 하나만 적으면 가로/세로 둘 다 그 값을 씁니다.
                  (같은 뼈를 쓰는 interaction(톡/쓰다듬기)과는 같이 쓰지 마세요.)
    year: 2026   (선택) 작업 연도. 적으면 카드 카테고리 앞에 "2026 ·" 으로 표시되고,
                  연도가 2개 이상이면 위쪽 필터에 연도 버튼이 자동으로 생깁니다.
@@ -726,7 +727,7 @@ const PROJECTS = [
     jsonUrl: "assets/slime/slime.json",
     atlasUrl: "assets/slime/slime.atlas",
     companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front" } ],
-    lookAt: { bone: "atama", range: 50 },
+    lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
     viewport: { x: -500, y: -100, width: 1000, height: 1000 },   // ★ 두 캐릭터가 모두 들어오도록 조절하세요
     illustrator: { name: "로하" },
     controlBones: []
@@ -1172,35 +1173,57 @@ function forcePlay(player, name) {
   });
 }
 
-// ---------- 시선 따라가기: atama 뼈를 마우스 쪽으로 움직입니다 ----------
-// 작업물에 lookAt: { bone: "atama", range: 50, smooth: 14, strength: 1 } 을 넣으면
-//   카드 썸네일과 크게 보기에서 그 뼈가 마우스 방향으로 (range 한도 안에서) 따라옵니다.
+// ---------- 시선 따라가기: atama 뼈를 마우스 쪽으로 움직입니다 (nerjimaseyo 월페이퍼 main.js 와 같은 방식) ----------
+// 작업물에 lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 } 을 넣으면
+//   카드 썸네일과 크게 보기에서 그 뼈가 마우스 방향으로 따라옵니다.
+//   - 마우스 위치를 "브라우저 창 전체" 기준 -1~1 로 정규화(mouseNorm)해서 rangeX/rangeY 를 곱한 만큼 움직입니다.
+//     (캔버스 안에 마우스가 없어도 창 어디서든 같은 비율로 반응합니다)
 //   - bone: 따라갈 뼈 이름 (생략하면 "atama")
-//   - range: 뼈가 기본 위치에서 움직일 수 있는 최대 거리 (스켈레톤 좌표 단위, 기본 50)
-//   - strength: 마우스까지 거리의 몇 배를 따라갈지 (기본 1 = 마우스 위치에 맞춤, 한도는 range)
-//   - smooth: 따라가는 부드러움. 클수록 빠르게 붙습니다 (기본 14)
+//   - rangeX / rangeY: 월드 단위 최대 이동량 (기본 150 / 100). range 하나만 적으면 둘 다 그 값으로 씁니다.
+//   - follow: 추종 속도. 클수록 빠르게 붙습니다 (기본 8). 예전 이름 smooth 도 같은 뜻으로 받습니다.
+//   - lockMix: 애니메이션이 atama-* 트랜스폼 제약의 mix 를 덮어써도 매 프레임 기본값으로 되돌립니다 (기본 true)
 //   ※ 그 뼈의 x/y를 애니메이션이 키프레임으로 직접 움직이고 있으면 값이 덮어써져서 안 따라옵니다.
-//     (정수리 톡/쓰다듬기 상호작용(interaction)과 같은 뼈를 같이 쓰는 카드에는 켜지 마세요.)
-const lookPointer = { x: 0, y: 0, active: false };
+//     (톡/쓰다듬기 모션이 atama 를 키프레임으로 움직이는 동안은 그 모션이 우선합니다.)
+const lookPointer = { x: 0, y: 0, active: false };   // x, y: 창 기준 -1~1 (y 위쪽이 +)
 (function () {
-  const off = () => { lookPointer.active = false; };
-  window.addEventListener('pointermove', (e) => { lookPointer.x = e.clientX; lookPointer.y = e.clientY; lookPointer.active = true; }, { passive: true });
+  const off = () => { lookPointer.active = false; lookPointer.x = 0; lookPointer.y = 0; };
+  window.addEventListener('pointermove', (e) => {
+    lookPointer.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    lookPointer.y = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+    lookPointer.active = true;
+  }, { passive: true });
   window.addEventListener('pointerup', (e) => { if (e.pointerType && e.pointerType !== 'mouse') off(); }, { passive: true });   // 터치는 손을 떼면 정면으로
   window.addEventListener('pointercancel', off, { passive: true });
   window.addEventListener('blur', off);
   document.documentElement.addEventListener('mouseleave', off);
 })();
 
-function attachLookAt(player, cfg) {
+// atama-* 트랜스폼 제약의 mix 를 셋업 값으로 복원 (4.2 / 4.3 런타임 모두 대응)
+const LOOK_MIX_KEYS = ['mixRotate', 'mixX', 'mixY', 'mixScaleX', 'mixScaleY', 'mixShearY'];
+function lockLookConstraintMix(skeleton, boneName) {
+  const list = skeleton.transformConstraints || skeleton.constraints || [];
+  for (const c of list) {
+    const d = c && c.data;
+    if (!d || typeof d.name !== 'string' || !d.name.startsWith(boneName)) continue;
+    const setup = d.setup || d;       // 4.3: data.setup / 4.2: data
+    const pose = c.pose || c;         // 4.3: constraint.pose / 4.2: constraint
+    for (const k of LOOK_MIX_KEYS) if (typeof setup[k] === 'number' && typeof pose[k] === 'number') pose[k] = setup[k];
+  }
+}
+
+function attachLookAt(player, cfg, opts) {
   const conf = cfg || {};
+  const isBusy = (opts && typeof opts.isBusy === 'function') ? opts.isBusy : null;   // true 인 동안은 시선을 멈추고 뼈를 기본 위치로 둠 (상호작용 코드에 양보)
   const boneName = conf.bone || 'atama';
-  const range = Number.isFinite(conf.range) ? conf.range : 50;
-  const strength = Number.isFinite(conf.strength) ? conf.strength : 1;
-  const smooth = Number.isFinite(conf.smooth) ? conf.smooth : 14;
+  const fallbackRange = Number.isFinite(conf.range) ? conf.range : null;
+  const rangeX = Number.isFinite(conf.rangeX) ? conf.rangeX : (fallbackRange !== null ? fallbackRange : 150);
+  const rangeY = Number.isFinite(conf.rangeY) ? conf.rangeY : (fallbackRange !== null ? fallbackRange : 100);
+  const followRaw = Number.isFinite(conf.follow) ? conf.follow : conf.smooth;
+  const follow = Number.isFinite(followRaw) ? followRaw : 8;
+  const lockMix = conf.lockMix !== false;
   let disposed = false, rafId = 0, last = performance.now();
   let base = null;                    // 뼈의 기본(셋업) 로컬 위치
-  const look = { x: 0, y: 0 };        // 현재 로컬 오프셋
-  const applied = { x: 0, y: 0 };     // 지난 프레임에 실제로 써넣은 로컬 오프셋 (월드 좌표에서 빼서 "기본 위치"를 구하는 용도)
+  const look = { x: 0, y: 0 };        // 현재 "월드 단위" 오프셋 (main.js 의 ch.look)
   function frame(now) {
     if (disposed) return;
     rafId = requestAnimationFrame(frame);
@@ -1208,42 +1231,34 @@ function attachLookAt(player, cfg) {
     last = now;
     try {
       if (player.paused) return;
-      const skeleton = player.skeleton, renderer = player.sceneRenderer, canvas = player.canvas;
-      if (!skeleton || !renderer || !renderer.camera || !canvas) return;
+      const skeleton = player.skeleton;
+      if (!skeleton) return;
       const bone = skeleton.findBone(boneName);
       if (!bone) return;
       const pose = mainBonePose(bone);
+      if (lockMix) lockLookConstraintMix(skeleton, boneName);
       if (!base) {
         const sp = bone.data && bone.data.setupPose;
         base = { x: Number.isFinite(sp && sp.x) ? sp.x : pose.x, y: Number.isFinite(sp && sp.y) ? sp.y : pose.y };
         if (!Number.isFinite(base.x) || !Number.isFinite(base.y)) { base = null; return; }
       }
-      let tx = 0, ty = 0;
-      if (lookPointer.active) {
-        const rect = canvas.getBoundingClientRect();
-        const world = mainBoneWorld(bone);
-        const m = bone.parent ? mainBoneWorldMatrix(bone.parent) : { a: 1, b: 0, c: 0, d: 1 };
-        if (rect.width > 0 && world && m) {
-          // 지금 월드 위치에서 내가 더한 오프셋을 빼면 "기본 위치"의 월드 좌표
-          const bx = world.x - (m.a * applied.x + m.b * applied.y);
-          const by = world.y - (m.c * applied.x + m.d * applied.y);
-          const pt = new spine.Vector3(lookPointer.x - rect.left, lookPointer.y - rect.top, 0);
-          renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
-          let dx = (pt.x - skeleton.x - bx) * strength;
-          let dy = (pt.y - skeleton.y - by) * strength;
-          const len = Math.hypot(dx, dy);
-          if (len > range) { dx *= range / len; dy *= range / len; }
-          // 월드 방향 → 부모 기준 로컬 방향 (부모 행렬의 역행렬)
-          const det = m.a * m.d - m.b * m.c;
-          if (Math.abs(det) > 1e-6) { tx = (m.d * dx - m.b * dy) / det; ty = (-m.c * dx + m.a * dy) / det; }
-        }
+      // 마우스 방향으로 부드럽게 이동 (제약의 입력) — main.js 와 같은 식
+      const k = 1 - Math.exp(-follow * dt);
+      const busy = !!(isBusy && isBusy(bone));
+      const goalX = (!busy && lookPointer.active) ? lookPointer.x * rangeX : 0;
+      const goalY = (!busy && lookPointer.active) ? lookPointer.y * rangeY : 0;
+      look.x += (goalX - look.x) * k;
+      look.y += (goalY - look.y) * k;
+      if (busy) { pose.x = base.x; pose.y = base.y; return; }   // 상호작용 중엔 건드리지 않음 (끝나면 0 근처에서 부드럽게 재개)
+      // 월드 오프셋 → 부모 기준 로컬 변위 (부모 월드 행렬의 역행렬), main.js 의 applyBoneOffset 과 동일
+      let lx = look.x, ly = look.y;
+      const m = bone.parent ? mainBoneWorldMatrix(bone.parent) : null;
+      if (m) {
+        const det = m.a * m.d - m.b * m.c;
+        if (Math.abs(det) > 1e-8) { lx = (m.d * look.x - m.b * look.y) / det; ly = (-m.c * look.x + m.a * look.y) / det; }
       }
-      const k = 1 - Math.exp(-smooth * dt);
-      look.x += (tx - look.x) * k;
-      look.y += (ty - look.y) * k;
-      pose.x = base.x + look.x;
-      pose.y = base.y + look.y;
-      applied.x = look.x; applied.y = look.y;
+      pose.x = base.x + lx;
+      pose.y = base.y + ly;
     } catch (err) { /* noop */ }
   }
   rafId = requestAnimationFrame(frame);
@@ -2164,6 +2179,9 @@ const MAIN_CHARACTER = {
   dragBone: "cheek",
   // 히트포인트(톡 클릭) 전용 뼈. 예: "atama" (정수리 뼈)
   hitBone: "atama",
+  // 마우스 시선 따라가기 (nerjimaseyo 월페이퍼와 같은 방식). 끄려면 lookAt: null
+  //   bone 뼈가 창 기준 마우스 위치 × rangeX/rangeY 만큼 움직이고, 톡/쓰다듬기/잡아당기기 중에는 자동으로 양보합니다.
+  lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 },
   // ★ 함께 보여줄 추가 캐릭터들 (스파인 파일 여러 개를 한 원 안에 겹쳐서 표시)
   //   - 메인 캐릭터(slime)와 "같은 스파인 좌표계"로 그려진 파일이어야 위치가 그대로 맞습니다.
   //   - viewport를 생략하면 메인 캐릭터와 같은 영역을 씁니다. (캐릭터별로 따로 주고 싶을 때만 넣으세요)
@@ -2192,10 +2210,6 @@ const MAIN_TAP_MOVE_THRESHOLD = 10;
 //  감쇠는 올려서 더 부드럽게/느슨하게 돌아오도록 낮췄습니다.)
 const MAIN_SPRING_STIFFNESS = 620; // 원래 900 → 620으로 낮춰 당겨지는 힘 자체를 약하게
 const MAIN_SPRING_DAMPING = 18;    // 원래 12 → 18로 올려 오버슈트(튕김)를 줄여 텐션감을 약하게
-// 정수리(히트) 콩콩 스쿼시: 눌리는 정도와 지속 시간
-// (요청 반영: 머리 맞는 반응이 약해 보여서 눌리는 폭과 지속시간을 살짝 키웠습니다.)
-const MAIN_HIT_SQUASH_AMOUNT = 0.32; // 원래 0.22 → 0.32로 키워 더 세게 맞는 느낌
-const MAIN_HIT_DURATION_MS = 520;    // 원래 480 → 520으로 살짝 늘려 임팩트가 더 잘 읽히게
 // 쓰다듬는 동안 하트가 나오는 최소 간격(ms) — 포인터 이동 이벤트마다 나오면 너무 정신없어서 조절합니다.
 const MAIN_PET_HEART_INTERVAL_MS = 350;
 // 톡 칠 때 터지는 별(갤러리와 동일): 5~8개가 55~150px까지 튀어 나갑니다.
@@ -2210,6 +2224,7 @@ const MAIN_DEBUG = false;
 function mainLog(...args) { if (MAIN_DEBUG) console.log('[Main]', ...args); }
 
 let mainSpinePlayer = null;
+const mainLookHandles = [];        // 메인(+companions) 시선 따라가기 핸들
 const mainCompanionPlayers = [];   // MAIN_CHARACTER.companions 로 추가된 캐릭터들의 SpinePlayer
 let mainIdleAnimation = MAIN_CHARACTER.idleAnimation;
 let mainAnimationNames = [];
@@ -2217,7 +2232,6 @@ let mainPressState = null; // { x, y, boneName, petting } — 실제로 어떤 �
 let mainPetHold = null;    // { backTo } — 쓰다듬는 동안 재생 중인 pet 모션의 정리 정보
 let mainLastPetHeartAt = 0; // 마지막으로 하트를 만든 시각(performance.now) — 하트 간격 조절용
 const mainOffsets = new Map();    // boneName -> {x,y,vx,vy,baseX,baseY,dragging} (스프링)
-const mainPatEffects = new Map(); // boneName -> {start,baseRotation,baseScaleX,baseScaleY,baseX,baseY} (스쿼시)
 
 async function initMainSpine() {
   if (!window.spine) {
@@ -2255,6 +2269,17 @@ async function initMainSpine() {
       setupMainHitPoint(player);
       // 스프링/스쿼시 물리를 매 프레임 계산합니다.
       startMainPhysicsLoop(player);
+      // 마우스 시선 따라가기: 누르는 중 / 드래그·스프링 복귀 중에는 상호작용 코드에 양보합니다.
+      if (MAIN_CHARACTER.lookAt) {
+        const lookBone = MAIN_CHARACTER.lookAt.bone || 'atama';
+        mainLookHandles.push(attachLookAt(player, MAIN_CHARACTER.lookAt, {
+          isBusy: () => {
+            if (mainPressState) return true;
+            const o = mainOffsets.get(lookBone);
+            return !!(o && (o.dragging || o.active));
+          }
+        }));
+      }
     },
     error: function (player, msg) {
       console.error('[Spine] 메인 캐릭터 로딩 실패:', msg);
@@ -2292,6 +2317,7 @@ async function initMainCompanions() {
         const start = startAnim || (anims.includes(c.idleAnimation || 'idle') ? (c.idleAnimation || 'idle') : anims[0]);
         forcePlay(player, start);
         mainCompanionPlayers.push(player);
+        if (MAIN_CHARACTER.lookAt) mainLookHandles.push(attachLookAt(player, c.lookAt || MAIN_CHARACTER.lookAt));   // 추가 캐릭터도 같이 시선 따라가기
         // 화면 밖이거나 모달이 열려 있는 동안 늦게 로딩된 경우에는 바로 멈춥니다.
         requestAnimationFrame(() => requestAnimationFrame(() => { if (!mainOnscreen || cardsSuspended) { try { player.pause(); } catch (err) { /* noop */ } } }));
       },
@@ -2463,7 +2489,7 @@ function mainPointInCircle(clientX, clientY) {
 }
 
 // 볼(잡아당기기 전용 점)과 정수리(히트포인트 전용 점)를 각각 처리합니다:
-// - 정수리: 거의 움직이지 않고 눌렀다 떼면 톡 클릭 → 콩콩 스쿼시
+// - 정수리: 거의 움직이지 않고 눌렀다 떼면 톡 클릭 → hit 모션 + 별 이펙트
 // - 볼: 눌렀다가 일정 거리 이상 끌고 떼면 잡아당기기 → 스프링 되돌림
 // - 안전장치: 역할 판정과 무관하게, 놓는 순간 실제로 눌렸던 뼈가 제자리에서
 //   벗어나 있으면 항상 스프링 되돌림 대상으로 등록합니다. 그래서 어느 점이든
@@ -2930,124 +2956,6 @@ function applyMainProceduralEffects(player, dt) {
     poseSpring.x = off.baseX + off.x;
     poseSpring.y = off.baseY + off.y;
   });
-
-  // 2) 정수리(히트) 콩콩 스쿼시: 클릭 순간 살짝 눌렸다 튕겨오르며 원래 자세로 돌아옵니다.
-  //    참고 사이트와 동일하게, 부모 뼈의 월드 회전/스케일까지 고려해 "화면 기준"으로
-  //    항상 좌우로 납작 · 상하로 짧게 눌리도록 월드 좌표 행렬을 분해해서 계산합니다.
-  //    (리그의 부모 체인이 많이 회전돼 있어도 눌리는 방향이 비스듬해지지 않습니다.)
-  const now = performance.now();
-  mainPatEffects.forEach((eff, boneName) => {
-    const bone = skeleton.findBone(boneName);
-    const t = (now - eff.start) / MAIN_HIT_DURATION_MS;
-    if (t >= 1 || !bone) {
-      if (bone) {
-        const poseReset = mainBonePose(bone);
-        poseReset.rotation = eff.baseRotation;
-        poseReset.scaleX = eff.baseScaleX;
-        poseReset.scaleY = eff.baseScaleY;
-        poseReset.shearX = eff.baseShearX;
-        poseReset.shearY = eff.baseShearY;
-        poseReset.x = eff.baseX;
-        poseReset.y = eff.baseY;
-      }
-      mainPatEffects.delete(boneName);
-      return;
-    }
-    // 참고 사이트와 동일한 바운스 커브: 임팩트 순간 확 눌렸다가 작은 반동을 남기고 감쇠합니다.
-    const bounce = Math.sin(t * Math.PI * 2.4) * Math.exp(-t * 4.5);
-    const amount = MAIN_HIT_SQUASH_AMOUNT * bounce; // >0 이면 옆으로 눌림, <0 이면 살짝 늘어나는 반동
-
-    const pose = mainBonePose(bone);
-    // ★ 여기도 마찬가지 원인: parent.a/b/c/d는 이 런타임에서 parent.appliedPose에
-    //   있습니다. bone.parent에서 직접 읽으면 undefined라 determinant가 NaN이 되고
-    //   "> 1e-9" 체크가 항상 실패해서 조용히 대체 경로(로컬 축 기준)로만 빠졌습니다.
-    const parentMatrix = mainBoneWorldMatrix(bone.parent);
-    let applied = false;
-    if (parentMatrix) {
-      const { a: pa, b: pb, c: pc, d: pd } = parentMatrix;
-      // 1) 스쿼시를 적용하지 않았을 때의 월드 행렬(부모 × 기본 로컬 포즈)을 구하고,
-      const L = mainLocalMatrixFromPose(eff.baseRotation, eff.baseScaleX, eff.baseScaleY, eff.baseShearX, eff.baseShearY);
-      const a0 = pa * L.a + pb * L.c, b0 = pa * L.b + pb * L.d;
-      const c0 = pc * L.a + pd * L.c, d0 = pc * L.b + pd * L.d;
-      // 2) 그 월드 행렬을 화면 기준 x/y축으로 그대로 스케일한 뒤,
-      const sx = 1 + amount, sy = 1 - amount;
-      // 3) 다시 이 뼈의 로컬 회전/스케일/시어 값으로 되돌립니다.
-      const decomposed = mainDecomposeWorldToLocal(a0 * sx, b0 * sx, c0 * sy, d0 * sy, pa, pb, pc, pd);
-      if (decomposed) {
-        pose.rotation = decomposed.rotation;
-        pose.scaleX = decomposed.scaleX;
-        pose.scaleY = decomposed.scaleY;
-        pose.shearX = decomposed.shearX;
-        pose.shearY = decomposed.shearY;
-
-        // 임팩트 순간 살짝 아래로(화면 기준) 눌리는 dip도 같은 방식으로 월드 → 로컬 변환합니다.
-        const det = pa * pd - pb * pc;
-        if (Math.abs(det) > 1e-9) {
-          const dip = Math.max(bone.data.length || 20, 20) * 0.15 * amount;
-          const dipWorldY = -dip;
-          const invDet = 1 / det;
-          const localDx = (0 * pd - dipWorldY * pb) * invDet;
-          const localDy = (dipWorldY * pa - 0 * pc) * invDet;
-          pose.x = eff.baseX + localDx;
-          pose.y = eff.baseY + localDy;
-        }
-        applied = true;
-      }
-    }
-    if (!applied) {
-      // 부모 뼈 정보가 없거나(루트 뼈) 계산이 안 되는 경우의 대체 경로: 로컬 축 기준으로 처리합니다.
-      pose.rotation = eff.baseRotation;
-      pose.scaleX = eff.baseScaleX * (1 + amount);
-      pose.scaleY = eff.baseScaleY * (1 - amount);
-      pose.shearX = eff.baseShearX;
-      pose.shearY = eff.baseShearY;
-      const dip = Math.max(bone.data.length || 20, 20) * 0.15 * amount;
-      pose.x = eff.baseX;
-      pose.y = eff.baseY - dip;
-    }
-  });
-}
-
-// ---------- 참고 사이트와 동일한 방식의 월드 ↔ 로컬 행렬 변환 헬퍼 ----------
-function mainDegToRad(deg) { return deg * Math.PI / 180; }
-function mainRadToDeg(rad) { return rad * 180 / Math.PI; }
-
-// 기본(스쿼시 적용 전) 로컬 포즈로부터 2x2 로컬 행렬(회전+스케일+시어, 이동 제외)을 만듭니다.
-// Spine의 Bone.updateWorldTransform과 동일한 공식입니다.
-function mainLocalMatrixFromPose(rotation, scaleX, scaleY, shearX, shearY) {
-  const rotationY = rotation + 90 + shearY;
-  return {
-    a: Math.cos(mainDegToRad(rotation + shearX)) * scaleX,
-    b: Math.cos(mainDegToRad(rotationY)) * scaleY,
-    c: Math.sin(mainDegToRad(rotation + shearX)) * scaleX,
-    d: Math.sin(mainDegToRad(rotationY)) * scaleY
-  };
-}
-
-// 원하는 월드 2x2 행렬(wa,wb,wc,wd)과 부모의 현재 월드 2x2 행렬(pa,pb,pc,pd)이 주어졌을 때,
-// 그 월드 행렬을 재현할 로컬 rotation/scaleX/scaleY/shearY(shearX는 0으로 고정)를 계산합니다.
-function mainDecomposeWorldToLocal(wa, wb, wc, wd, pa, pb, pc, pd) {
-  const det = pa * pd - pb * pc;
-  if (Math.abs(det) < 1e-9) return null;
-  const pid = 1 / det;
-  const ia = pid * pd, id = pid * pa, ib = pid * pb, ic = pid * pc;
-  const ra = ia * wa - ib * wc;
-  const rb = ia * wb - ib * wd;
-  const rc = id * wc - ic * wa;
-  const rd = id * wd - ic * wb;
-  const scaleX = Math.sqrt(ra * ra + rc * rc);
-  if (scaleX <= 0.0001) return null; // 뒤집혀서 선으로 뭉개진 경우: 이번 프레임은 건너뜁니다.
-  const rotation = Math.atan2(rc, ra);
-  const scaleY = Math.sqrt(rb * rb + rd * rd);
-  const angle2 = Math.atan2(rd, rb);
-  const shearY = angle2 - rotation - Math.PI / 2;
-  return {
-    rotation: mainRadToDeg(rotation),
-    scaleX,
-    scaleY,
-    shearX: 0,
-    shearY: mainRadToDeg(shearY)
-  };
 }
 
 /* ============================================================
