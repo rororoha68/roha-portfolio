@@ -1734,6 +1734,9 @@ function suppressStageClickPause(player) {
 //   독립시켜서 새로 만든 컨트롤러입니다. (뼈 좌표 헬퍼와 상수는 메인 캐릭터와 공용으로 씁니다.)
 //   놓은 뒤 돌아가는 모션은 "지금 화살표로 고른 모션"입니다.
 // ============================================================
+// 크게보기 전용 볼 스프링 (main slime 의 MAIN_SPRING_* 와 별개)
+const MODAL_SPRING_STIFFNESS = 620;
+const MODAL_SPRING_DAMPING = 18;
 let workModalInteraction = null;
 function createModalInteraction(player, cfg, layerParent, getIdleName) {
   const canvas = player && player.canvas;
@@ -1916,8 +1919,8 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     offsets.forEach((off, name) => {
       const bone = skeleton.findBone(name);
       if (!bone || off.dragging || !off.active) return;   // 드래그 중엔 라이브러리가, 쉬는 중엔 애니메이션이 담당
-      const ax = -MAIN_SPRING_STIFFNESS * off.x - MAIN_SPRING_DAMPING * off.vx;
-      const ay = -MAIN_SPRING_STIFFNESS * off.y - MAIN_SPRING_DAMPING * off.vy;
+      const ax = -MODAL_SPRING_STIFFNESS * off.x - MODAL_SPRING_DAMPING * off.vx;
+      const ay = -MODAL_SPRING_STIFFNESS * off.y - MODAL_SPRING_DAMPING * off.vy;
       off.vx += ax * dt; off.vy += ay * dt;
       off.x += off.vx * dt; off.y += off.vy * dt;
       const pose = mainBonePose(bone);
