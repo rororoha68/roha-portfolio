@@ -2280,6 +2280,7 @@ let mainAnimationNames = [];
 let mainPressState = null; // { x, y, boneName, petting } — 실제로 어떤 뼈를 누르기 시작했는지 상태 (petting: 쓰다듬기로 넘어갔는지)
 let mainPetHold = null;    // { backTo } — 쓰다듬는 동안 재생 중인 pet 모션의 정리 정보
 let mainLastPetHeartAt = 0; // 마지막으로 하트를 만든 시각(performance.now) — 하트 간격 조절용
+let mainBoxStatic = null;           // 눌림 판정 영역(바운딩박스)을 로딩 직후 위치에 고정해 둔 것: [{bone, poly}]
 let mainDrag = null;               // 볼 당기는 중: { boneName, cx, cy, gx, gy, lastX, lastY, has } (cx,cy = 커서 client 좌표)
 const mainPinnedHome = new Map();   // 고정할 점의 첫 위치: boneName -> {x,y} (뼈 월드 좌표)
 const mainOffsets = new Map();    // boneName -> {x,y,vx,vy,baseX,baseY,dragging} (스프링)
@@ -2330,6 +2331,7 @@ async function initMainSpine() {
       if (mainBoxBones.length) mainHeadBounds = new spine.SkeletonBounds();
       // 스프링/스쿼시 물리를 매 프레임 계산합니다.
       startMainPhysicsLoop(player);
+      captureMainBoxStatic(player);
       // 마우스 시선 따라가기: 누르는 중 / 드래그·스프링 복귀 중에는 상호작용 코드에 양보합니다.
       if (MAIN_CHARACTER.lookAt) {
         const lookBone = MAIN_CHARACTER.lookAt.bone || 'atama';
@@ -2551,6 +2553,10 @@ function mainBoxHitBone(player, clientX, clientY) {
     if (!(rect.width > 0)) return null;
     const pt = new spine.Vector3(clientX - rect.left, clientY - rect.top, 0);
     renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
+    if (mainBoxStatic) {   // 머리/볼 영역은 움직이지 않는 고정 영역으로 판정
+      for (const en of mainBoxStatic) if (mainHeadBounds.containsPoint(en.poly, pt.x, pt.y)) return en.bone;
+      return null;
+    }
     const test = () => {
       skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
       mainHeadBounds.update(skeleton, true);
@@ -2607,6 +2613,27 @@ function applyMainDragPose(player) {
   if (!bone) return;
   const cur = mainScreenToWorld(player, d.cx, d.cy);
   if (!cur) return;
+  if (d.additive) {
+    // 머리(쓰다듬기): pet 모션이 머리 뼈를 키프레임으로 움직이므로 덮어쓰지 않고, 모션 값 위에 '커서가 움직인 만큼'을 더합니다.
+    // (같은 프레임에 여러 번 불려도 누적되지 않게, 우리가 쓴 값이 그대로면 이전 기준값에서 다시 계산)
+    let dx = cur.x - d.sx, dy = cur.y - d.sy;
+    if (bone.parent) {
+      const m = mainBoneWorldMatrix(bone.parent);
+      if (!m) return;
+      const det = m.a * m.d - m.b * m.c;
+      if (Math.abs(det) < 1e-8) return;
+      const ldx = (m.d * dx - m.b * dy) / det, ldy = (-m.c * dx + m.a * dy) / det;
+      dx = ldx; dy = ldy;
+    }
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    const pz = mainBonePose(bone);
+    let bx, by;
+    if (d.wX !== null && pz.x === d.wX && pz.y === d.wY) { bx = d.bX; by = d.bY; } else { bx = pz.x; by = pz.y; }
+    pz.x = bx + dx; pz.y = by + dy;
+    d.bX = bx; d.bY = by; d.wX = pz.x; d.wY = pz.y;
+    d.lastX = pz.x; d.lastY = pz.y; d.has = true;
+    return;
+  }
   let lx = cur.x + d.gx, ly = cur.y + d.gy;
   if (bone.parent) {
     const pw = mainBoneWorld(bone.parent), m = mainBoneWorldMatrix(bone.parent);
@@ -2634,6 +2661,31 @@ function installMainPoseHook(player) {
     try { applyMainDragPose(player); } catch (err) { /* noop */ }
     return orig.apply(this, arguments);
   };
+}
+
+// 로딩 직후(시선 오프셋을 뺀 포즈)의 바운딩박스 다각형을 한 번 저장해 둡니다.
+function captureMainBoxStatic(player) {
+  let n = 0;
+  const go = () => {
+    if (++n < 4) { requestAnimationFrame(go); return; }
+    try {
+      if (!mainHeadBounds || !mainBoxBones.length) return;
+      const skeleton = player.skeleton;
+      const run = () => {
+        skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
+        mainHeadBounds.update(skeleton, true);
+        const boxes = mainHeadBounds.boundingBoxes, polys = mainHeadBounds.polygons, out = [];
+        for (const bone of mainBoxBones) {
+          const hint = bone.toLowerCase();
+          for (let i = 0; i < boxes.length; i++) if (String(boxes[i].name).toLowerCase().includes(hint)) out.push({ bone, poly: Array.from(polys[i]) });
+        }
+        return out;
+      };
+      const out = mainPrimaryLook ? mainPrimaryLook.withNeutralLook(run) : run();
+      if (out && out.length) mainBoxStatic = out;
+    } catch (err) { /* noop */ }
+  };
+  requestAnimationFrame(go);
 }
 
 function getEventPoint(e) {
@@ -2684,7 +2736,8 @@ function setupMainHitPoint(player) {
     const cur = mainScreenToWorld(player, p.x, p.y);
     if (!bone || !world || !cur) return;
     // 잡은 지점과 뼈 중심의 차이를 기억해서, 잡는 순간 볼이 커서로 튀지 않게 합니다.
-    mainDrag = { boneName, cx: p.x, cy: p.y, gx: world.x - cur.x, gy: world.y - cur.y, lastX: 0, lastY: 0, has: false };
+    mainDrag = { boneName, cx: p.x, cy: p.y, gx: world.x - cur.x, gy: world.y - cur.y, lastX: 0, lastY: 0, has: false,
+      additive: boneName === MAIN_CHARACTER.hitBone, sx: cur.x, sy: cur.y, bX: 0, bY: 0, wX: null, wY: null };
   };
   const finishMainDrag = () => {
     const d = mainDrag;
