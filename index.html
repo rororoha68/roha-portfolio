@@ -2573,41 +2573,57 @@ async function mainListBoundingBoxes(jsonUrl) {
   return names;
 }
 
-// 클릭 좌표가 어느 뼈의 바운딩박스 안인지 판정합니다. (시선이 움직이기 전 포즈 기준, mainBoxBones 우선순위 순)
+// 화면 위의 점이 다각형 안에 있는지 (pts: [{x,y}, ...])
+function mainPointInPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j];
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+// 클릭 좌표가 어느 뼈의 바운딩박스 안인지 판정합니다. (시선이 움직이기 전 포즈 기준, 볼 → 머리 순)
+// ?hitbox 로 그려지는 면과 똑같은 변환(worldToScreen)으로 화면 좌표에서 비교합니다.
+// 반환: 뼈 이름 / null(박스 밖) / undefined(박스를 계산할 수 없음)
 function mainBoxHitBone(player, clientX, clientY) {
   try {
-    if (!mainBoxBones.length || !mainHeadBounds) return null;
-    const skeleton = player && player.skeleton, renderer = player && player.sceneRenderer, canvas = player && player.canvas;
-    if (!skeleton || !renderer || !renderer.camera || !canvas) return null;
+    if (!mainBoxBones.length || !mainHeadBounds) return undefined;
+    const skeleton = player.skeleton, renderer = player.sceneRenderer, canvas = player.canvas;
     const rect = canvas.getBoundingClientRect();
-    if (!(rect.width > 0)) return null;
-    const pt = new spine.Vector3(clientX - rect.left, clientY - rect.top, 0);
-    renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
+    const x = clientX - rect.left, y = clientY - rect.top;
+    const v = new spine.Vector3(0, 0, 0);
     const test = () => {
       skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
       mainHeadBounds.update(skeleton, true);
       const boxes = mainHeadBounds.boundingBoxes, polys = mainHeadBounds.polygons;
+      if (!boxes.length) return undefined;
       for (const bone of mainBoxBones) {
         const hint = bone.toLowerCase();
         for (let i = 0; i < boxes.length; i++) {
-          if (String(boxes[i].name).toLowerCase().includes(hint) && mainHeadBounds.containsPoint(polys[i], pt.x, pt.y)) return bone;
+          if (!String(boxes[i].name).toLowerCase().includes(hint)) continue;
+          const poly = Array.from(polys[i]), pts = [];
+          for (let k = 0; k + 1 < poly.length; k += 2) {
+            v.x = poly[k]; v.y = poly[k + 1]; v.z = 0;
+            renderer.camera.worldToScreen(v, canvas.clientWidth, canvas.clientHeight);
+            pts.push({ x: v.x, y: canvas.clientHeight - v.y });
+          }
+          if (mainPointInPolygon(x, y, pts)) return bone;
         }
       }
       return null;
     };
     return mainPrimaryLook ? mainPrimaryLook.withNeutralLook(test) : test();
-  } catch (err) { return null; }
+  } catch (err) { console.warn('[Main] 바운딩박스 판정 실패:', err); return undefined; }
 }
 
 function getMainPressedBoneName(player, clientX, clientY) {
-  // 1) 볼 빨간 점을 정확히 누른 경우 → 볼  2) 바운딩박스(볼 → 머리)  3) 그 밖의 빨간 점 근처  4) 라이브러리가 선택한 뼈
+  // 바운딩박스가 있는 뼈는 박스 안에서만 반응합니다. 박스가 없거나 계산에 실패할 때만 점 근처로 판정합니다.
+  const hit = mainBoxHitBone(player, clientX, clientY);
+  if (hit) return hit;
   const nearDot = mainClosestControlBoneName(player, clientX, clientY);
-  let result = null;
-  if (nearDot && nearDot === MAIN_CHARACTER.dragBone) result = nearDot;
-  if (!result) result = mainBoxHitBone(player, clientX, clientY);
-  if (!result) result = nearDot;
-  mainLog('getMainPressedBoneName 최종 결과:', result);
-  return result;
+  if (hit === null && mainBoxBones.includes(nearDot)) return null;
+  return nearDot;
 }
 
 // 화면(client) 좌표 → 뼈 월드 좌표
@@ -2765,7 +2781,7 @@ function drawMainHitboxDebug(player) {
   // 2) 뼈 점 판정 반경 (파랑 점선 원): 박스에 안 걸리면 이 원 안을 눌러야 반응합니다
   (MAIN_CHARACTER.controlBones || []).forEach((name) => {
     const w = mainDotWorld(skeleton, name);
-    if (!w) return;
+    if (!w || mainBoxBones.includes(name)) return;   // 박스가 있는 뼈는 점 반경을 쓰지 않음
     const q = toScreen(skeleton.x + w.x, skeleton.y + w.y);
     const r = name === MAIN_CHARACTER.hitBone ? MAIN_HIT_TEST_RADIUS * 1.6 : MAIN_HIT_TEST_RADIUS;
     html += '<circle cx="' + q.x.toFixed(1) + '" cy="' + q.y.toFixed(1) + '" r="' + r + '" fill="none" stroke="#4da3ff" stroke-width="2" stroke-dasharray="4 3"/>';
