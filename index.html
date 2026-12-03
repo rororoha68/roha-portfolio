@@ -395,7 +395,7 @@
       <div class="main-effect-layer" id="main-effect-layer"></div>
     </div>
     <div class="face-hint">
-      <span><span class="k3">●</span> 정수리(빨간 점)를 톡 누르면 콩콩, 누른 채 문지르면 쓰다듬기 · <span class="k2">●</span> 볼(빨간 점)을 당기면 잡아당겨져요 — 놓으면 원래대로</span>
+      <span><span class="k3">●</span> 머리를 톡 누르면 반응하고, 누른 채 문지르면 쓰다듬기 · <span class="k2">●</span> 볼(빨간 점)을 당기면 잡아당겨져요 — 놓으면 원래대로</span>
     </div>
   </div>
 </section>
@@ -1223,7 +1223,10 @@ function attachLookAt(player, cfg, opts) {
   const lockMix = conf.lockMix !== false;
   let disposed = false, rafId = 0, last = performance.now();
   let base = null;                    // 뼈의 기본(셋업) 로컬 위치
+  let wasBusy = false;
   const look = { x: 0, y: 0 };        // 현재 "월드 단위" 오프셋 (main.js 의 ch.look)
+  const appliedLocal = { x: 0, y: 0 }; // 뼈 pose 에 실제로 더해 둔 로컬 오프셋 (판정 영역 계산 때 잠깐 빼기 위해 기록)
+  const appliedWorld = { x: 0, y: 0 }; // 위의 월드 단위 값 (이펙트 위치 보정용)
   function frame(now) {
     if (disposed) return;
     rafId = requestAnimationFrame(frame);
@@ -1249,7 +1252,14 @@ function attachLookAt(player, cfg, opts) {
       const goalY = (!busy && lookPointer.active) ? lookPointer.y * rangeY : 0;
       look.x += (goalX - look.x) * k;
       look.y += (goalY - look.y) * k;
-      if (busy) { pose.x = base.x; pose.y = base.y; return; }   // 상호작용 중엔 건드리지 않음 (끝나면 0 근처에서 부드럽게 재개)
+      if (busy) {
+        // 상호작용 중엔 시선이 뼈를 건드리지 않습니다. (빨간 점 드래그·스프링 복귀·쓰다듬기 모션이 뼈를 쓰는 중)
+        // 진입하는 첫 프레임에만 시선 오프셋을 걷어 기본 위치로 돌려놓고, 그 뒤로는 손대지 않습니다. 끝나면 0 근처에서 부드럽게 재개.
+        if (!wasBusy) { pose.x = base.x; pose.y = base.y; wasBusy = true; }
+        appliedLocal.x = appliedLocal.y = appliedWorld.x = appliedWorld.y = 0;
+        return;
+      }
+      wasBusy = false;
       // 월드 오프셋 → 부모 기준 로컬 변위 (부모 월드 행렬의 역행렬), main.js 의 applyBoneOffset 과 동일
       let lx = look.x, ly = look.y;
       const m = bone.parent ? mainBoneWorldMatrix(bone.parent) : null;
@@ -1259,10 +1269,30 @@ function attachLookAt(player, cfg, opts) {
       }
       pose.x = base.x + lx;
       pose.y = base.y + ly;
+      appliedLocal.x = lx; appliedLocal.y = ly;
+      appliedWorld.x = look.x; appliedWorld.y = look.y;
     } catch (err) { /* noop */ }
   }
   rafId = requestAnimationFrame(frame);
-  return { dispose() { disposed = true; cancelAnimationFrame(rafId); } };
+  return {
+    dispose() { disposed = true; cancelAnimationFrame(rafId); },
+    // 시선 오프셋을 잠깐 뺀 상태(= main.js 처럼 시선이 움직이기 '전' 포즈)로 fn 을 실행합니다. 판정 영역(바운딩박스) 계산용.
+    withNeutralLook(fn) {
+      const skeleton = player.skeleton;
+      const bone = skeleton && skeleton.findBone(boneName);
+      if (!bone || (appliedLocal.x === 0 && appliedLocal.y === 0)) return fn();
+      const pose = mainBonePose(bone);
+      const sx = pose.x, sy = pose.y;
+      pose.x -= appliedLocal.x; pose.y -= appliedLocal.y;
+      try { return fn(); }
+      finally {
+        pose.x = sx; pose.y = sy;
+        try { skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none); } catch (err) { /* noop */ }
+      }
+    },
+    // 지금 뼈에 더해 둔 월드 단위 오프셋 (이펙트 위치를 시선 이동 전 위치로 보정할 때 사용)
+    getWorldOffset() { return { x: appliedWorld.x, y: appliedWorld.y }; }
+  };
 }
 
 // ---------- 추가 스파인(companions) 겹쳐 올리기 ----------
@@ -2186,6 +2216,12 @@ const MAIN_CHARACTER = {
   dragBone: "cheek",
   // 히트포인트(톡 클릭) 전용 뼈. 예: "atama" (정수리 뼈)
   hitBone: "atama",
+  // 눌림 판정: 스파인에 잡아둔 바운딩박스 중 "이름에 뼈 이름이 들어간 것"을 씁니다.
+  //   (dragBone "cheek" ↔ 박스 cheek, hitBone "atama" ↔ 박스 atama). 빨간 점은 두 뼈에 그대로 만들어지고,
+  //   점 근처뿐 아니라 박스 영역 어디를 눌러도 반응합니다. 판정 영역은 시선(lookAt)이 움직이기 '전' 포즈 기준이라
+  //   머리가 마우스를 따라가도 도망가지 않습니다. 바운딩박스가 없는 뼈는 빨간 점 근처만 반응합니다.
+  //   (false 로 두면 항상 빨간 점 근처로만 판정)
+  useBoundingBox: true,
   // 마우스 시선 따라가기 (nerjimaseyo 월페이퍼와 같은 방식). 끄려면 lookAt: null
   //   bone 뼈가 창 기준 마우스 위치 × rangeX/rangeY 만큼 움직이고, 톡/쓰다듬기/잡아당기기 중에는 자동으로 양보합니다.
   lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 },
@@ -2203,9 +2239,9 @@ const MAIN_CHARACTER = {
   // 지금 값은 "어깨 위(가슴 윗부분)부터 머리 위 여유 공간까지"를 기준으로 잡아둔 값이라,
   // 리그마다 몸 크기가 다르니 너무 타이트하거나 헐렁하면 이 네 숫자만 조절하면 됩니다.
   // slime 실측값: 전체 범위 x -290~328, y -34~422 / atama(머리) 위치 (13, 351)
-  //   → 가슴 윗부분(y≈110)부터 머리 위 여유(y≈490)까지 380×380 정사각형으로 잡음.
-  //   (전체가 다 보이게 하려면 { x: -330, y: -60, width: 680, height: 560 } 정도로)
-  viewport: { x: -190, y: 110, width: 380, height: 380 }
+  //   → 전체가 보이도록 740×740 정사각형(원형 스테이지에 맞춤)으로 잡음. 중심은 약 (19, 194).
+  //   (어깨 위만 크게 보이게 하려면 { x: -190, y: 110, width: 380, height: 380 } 정도로)
+  viewport: { x: -350, y: -175, width: 740, height: 740 }
 };
 // 위 두 값으로 실제 SpinePlayer에 넘길 controlBones 목록을 자동으로 만듭니다.
 // (dragBone과 hitBone이 다른 이름이면 자동으로 빨간 점이 2개가 됩니다)
@@ -2234,6 +2270,9 @@ const MAIN_DEBUG = false;
 function mainLog(...args) { if (MAIN_DEBUG) console.log('[Main]', ...args); }
 
 let mainSpinePlayer = null;
+let mainBoxBones = [];             // 바운딩박스 판정을 쓰는 뼈 이름들 (우선순위 순: 볼 → 머리)
+let mainHeadBounds = null;         // spine.SkeletonBounds (바운딩박스 판정용)
+let mainPrimaryLook = null;        // 메인 캐릭터 본체의 시선 핸들
 const mainLookHandles = [];        // 메인(+companions) 시선 따라가기 핸들
 const mainCompanionPlayers = [];   // MAIN_CHARACTER.companions 로 추가된 캐릭터들의 SpinePlayer
 let mainIdleAnimation = MAIN_CHARACTER.idleAnimation;
@@ -2250,6 +2289,13 @@ async function initMainSpine() {
   }
   const startAnim = await pickStartAnimation(MAIN_CHARACTER.jsonUrl, MAIN_CHARACTER.idleAnimation);
   const vp = MAIN_CHARACTER.viewport;
+  // 바운딩박스 판정: 이름에 뼈 이름(cheek/atama)이 들어간 박스가 있는 뼈만 박스로 판정합니다. (빨간 점은 그대로 둠)
+  if (MAIN_CHARACTER.useBoundingBox && typeof spine.SkeletonBounds === 'function') {
+    const boxNames = (await mainListBoundingBoxes(MAIN_CHARACTER.jsonUrl)).map((n) => n.toLowerCase());
+    mainBoxBones = [MAIN_CHARACTER.dragBone, MAIN_CHARACTER.hitBone].filter((b, i, a) => b && a.indexOf(b) === i && boxNames.some((n) => n.includes(b.toLowerCase())));
+    mainLog('바운딩박스 판정 뼈:', mainBoxBones, '전체 박스:', boxNames);
+    if (!mainBoxBones.length) console.warn('[Main] 뼈 이름이 들어간 바운딩박스를 못 찾아 빨간 점 근처로만 판정합니다. 박스 이름:', boxNames);
+  }
   mainSpinePlayer = new spine.SpinePlayer('main-spine-player', {
     skeleton: MAIN_CHARACTER.jsonUrl,
     atlas: MAIN_CHARACTER.atlasUrl,
@@ -2277,18 +2323,20 @@ async function initMainSpine() {
       });
       // 볼(잡아당기기)과 정수리(히트포인트)를 서로 다른 점으로 구분해서 처리합니다.
       setupMainHitPoint(player);
+      if (mainBoxBones.length) mainHeadBounds = new spine.SkeletonBounds();
       // 스프링/스쿼시 물리를 매 프레임 계산합니다.
       startMainPhysicsLoop(player);
       // 마우스 시선 따라가기: 누르는 중 / 드래그·스프링 복귀 중에는 상호작용 코드에 양보합니다.
       if (MAIN_CHARACTER.lookAt) {
         const lookBone = MAIN_CHARACTER.lookAt.bone || 'atama';
-        mainLookHandles.push(attachLookAt(player, MAIN_CHARACTER.lookAt, {
+        mainPrimaryLook = attachLookAt(player, MAIN_CHARACTER.lookAt, {
           isBusy: () => {
             if (mainPressState) return true;
             const o = mainOffsets.get(lookBone);
             return !!(o && (o.dragging || o.active));
           }
-        }));
+        });
+        mainLookHandles.push(mainPrimaryLook);
       }
     },
     error: function (player, msg) {
@@ -2467,8 +2515,62 @@ function mainLegacySelectedBoneName(player) {
   return null;
 }
 
+
+// 스파인 JSON 에 들어 있는 바운딩박스 이름들을 모두 돌려줍니다. (없으면/JSON 이 아니면 빈 배열)
+async function mainListBoundingBoxes(jsonUrl) {
+  const names = [];
+  try {
+    const res = await fetch(jsonUrl);
+    if (!res.ok) return names;
+    const data = await res.json();
+    const skins = Array.isArray(data.skins) ? data.skins : Object.keys(data.skins || {}).map((k) => ({ attachments: data.skins[k] }));
+    for (const skin of skins) {
+      const atts = (skin && skin.attachments) || {};
+      for (const slot of Object.keys(atts)) {
+        for (const key of Object.keys(atts[slot] || {})) {
+          const att = atts[slot][key];
+          if (att && att.type === 'boundingbox') names.push(String((att && att.name) || key));
+        }
+      }
+    }
+  } catch (err) { /* noop */ }
+  return names;
+}
+
+// 클릭 좌표가 어느 뼈의 바운딩박스 안인지 판정합니다. (시선이 움직이기 전 포즈 기준, mainBoxBones 우선순위 순)
+function mainBoxHitBone(player, clientX, clientY) {
+  try {
+    if (!mainBoxBones.length || !mainHeadBounds) return null;
+    const skeleton = player && player.skeleton, renderer = player && player.sceneRenderer, canvas = player && player.canvas;
+    if (!skeleton || !renderer || !renderer.camera || !canvas) return null;
+    const rect = canvas.getBoundingClientRect();
+    if (!(rect.width > 0)) return null;
+    const pt = new spine.Vector3(clientX - rect.left, clientY - rect.top, 0);
+    renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
+    const test = () => {
+      skeleton.updateWorldTransform(spine.Physics.pose ?? spine.Physics.none);
+      mainHeadBounds.update(skeleton, true);
+      const boxes = mainHeadBounds.boundingBoxes, polys = mainHeadBounds.polygons;
+      for (const bone of mainBoxBones) {
+        const hint = bone.toLowerCase();
+        for (let i = 0; i < boxes.length; i++) {
+          if (String(boxes[i].name).toLowerCase().includes(hint) && mainHeadBounds.containsPoint(polys[i], pt.x, pt.y)) return bone;
+        }
+      }
+      return null;
+    };
+    return mainPrimaryLook ? mainPrimaryLook.withNeutralLook(test) : test();
+  } catch (err) { return null; }
+}
+
 function getMainPressedBoneName(player, clientX, clientY) {
-  const result = mainClosestControlBoneName(player, clientX, clientY) || mainLegacySelectedBoneName(player);
+  // 1) 볼 빨간 점을 정확히 누른 경우 → 볼  2) 바운딩박스(볼 → 머리)  3) 그 밖의 빨간 점 근처  4) 라이브러리가 선택한 뼈
+  const nearDot = mainClosestControlBoneName(player, clientX, clientY);
+  let result = null;
+  if (nearDot && nearDot === MAIN_CHARACTER.dragBone) result = nearDot;
+  if (!result) result = mainBoxHitBone(player, clientX, clientY);
+  if (!result) result = nearDot;
+  if (!result) result = mainLegacySelectedBoneName(player);
   mainLog('getMainPressedBoneName 최종 결과:', result);
   return result;
 }
@@ -2506,7 +2608,8 @@ function mainPointInCircle(clientX, clientY) {
 //   "당겨진 채로 안 돌아오는" 일이 생기지 않습니다.
 function setupMainHitPoint(player) {
   const canvas = player.canvas;
-  if (!canvas || !MAIN_CHARACTER.controlBones || !MAIN_CHARACTER.controlBones.length) return;
+  if (!canvas) return;
+  if (!mainBoxBones.length && (!MAIN_CHARACTER.controlBones || !MAIN_CHARACTER.controlBones.length)) return;
 
   // ★ 버그였던 지점(재발): onPressMove가 원 밖으로 나간 걸 감지해서 onPressEnd를
   //   불러도, 그건 "우리 쪽" 상태(mainOffsets의 dragging 플래그, 스프링 등록)만
@@ -2793,7 +2896,9 @@ function mainEffectAnchor(player, boneName) {
   const bone = skeleton.findBone(boneName);
   const world = mainBoneWorld(bone);
   if (!world) return null;
-  const p = new spine.Vector3(skeleton.x + world.x, skeleton.y + world.y, 0);
+  // 시선(lookAt)이 머리 뼈를 움직여 둔 만큼 빼서, 이펙트가 마우스를 따라 흔들리지 않게 합니다.
+  const lk = (mainPrimaryLook && MAIN_CHARACTER.lookAt && (MAIN_CHARACTER.lookAt.bone || 'atama') === boneName) ? mainPrimaryLook.getWorldOffset() : { x: 0, y: 0 };
+  const p = new spine.Vector3(skeleton.x + world.x - lk.x, skeleton.y + world.y - lk.y, 0);
   renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
   const canvasRect = canvas.getBoundingClientRect();
   const layerRect = layer.getBoundingClientRect();
