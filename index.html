@@ -2272,7 +2272,7 @@ const MAIN_STAR_DIST_MAX = 150;
 // 문제가 해결되면 MAIN_DEBUG를 false로 바꾸거나 이 블록을 지워도 됩니다.
 const MAIN_DEBUG = false;
 // true 로 바꾸면 눌림 판정 영역(바운딩박스)을 화면에 그려 보여줍니다: 볼=초록, 머리=빨강
-const MAIN_DEBUG_HITBOX = false;
+const MAIN_DEBUG_HITBOX = /[?&]hitbox/.test(location.search);   // 주소 뒤에 ?hitbox 를 붙이면 켜짐
 function mainLog(...args) { if (MAIN_DEBUG) console.log('[Main]', ...args); }
 
 let mainSpinePlayer = null;
@@ -2577,12 +2577,12 @@ function mainBoxHitBone(player, clientX, clientY) {
 }
 
 function getMainPressedBoneName(player, clientX, clientY) {
-  // 바운딩박스가 있는 뼈는 박스 안을 눌렀을 때만 반응합니다. 박스가 없는 뼈만 점 근처로 판정합니다.
-  let result = mainBoxHitBone(player, clientX, clientY);
-  if (!result) {
-    const nearDot = mainClosestControlBoneName(player, clientX, clientY);
-    if (nearDot && !mainBoxBones.includes(nearDot)) result = nearDot;
-  }
+  // 1) 볼 빨간 점을 정확히 누른 경우 → 볼  2) 바운딩박스(볼 → 머리)  3) 그 밖의 빨간 점 근처  4) 라이브러리가 선택한 뼈
+  const nearDot = mainClosestControlBoneName(player, clientX, clientY);
+  let result = null;
+  if (nearDot && nearDot === MAIN_CHARACTER.dragBone) result = nearDot;
+  if (!result) result = mainBoxHitBone(player, clientX, clientY);
+  if (!result) result = nearDot;
   mainLog('getMainPressedBoneName 최종 결과:', result);
   return result;
 }
@@ -2825,7 +2825,7 @@ function setupMainHitPoint(player) {
     const p = getEventPoint(e);
     if (!mainPointInCircle(p.x, p.y)) return;   // 보이는 원 밖(사각형 모서리)에서 시작한 누르기는 무시
     const boneName = getMainPressedBoneName(player, p.x, p.y);
-    mainPressState = { x: p.x, y: p.y, boneName, petting: false };
+    mainPressState = boneName ? { x: p.x, y: p.y, boneName, petting: false } : null;   // 빈 곳을 누르면 '누름'으로 치지 않음 (시선이 멈췄다 튀지 않게)
     mainLog('onPressStart', { boneName, point: p });
     if (!boneName) return;
 
