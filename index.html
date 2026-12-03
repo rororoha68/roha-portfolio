@@ -152,8 +152,9 @@
 
   /* 쓰다듬기(pet) 하트 이펙트: 원 위에 얹히는 투명 레이어(포인터 이벤트는 통과시킵니다).
      쓰다듬는 동안 정수리 점 근처에서 하트가 부드럽게 위로 떠올라요. */
-  .main-effect-layer{ position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 3; }
+  .main-effect-layer{ position: absolute; inset: 0; pointer-events: none; border-radius: 50%; overflow: hidden; z-index: 3; }   /* 원 밖의 이펙트는 가려짐 */
   /* main 캐릭터의 머리/볼 점 (원 밖까지 따라 나갑니다) */
+  .main-spine-stage, .main-spine-stage canvas, .work-modal-player canvas{ -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; -webkit-tap-highlight-color: transparent; }
   .main-dot-layer{ position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; z-index: 4; }   /* 원 밖의 점은 가려짐 */
   .main-dot{ position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 6px rgba(0,0,0,.45); transform: translate(-50%,-50%); }
   .main-star{
@@ -2076,6 +2077,9 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     releaseAll();
   };
 
+  // 모바일: 가만히 누르고 있으면 브라우저의 '길게 누르기'(메뉴/선택)가 끼어들어 터치가 취소됩니다. 캔버스에서는 막습니다.
+  canvas.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('mousedown', onPressStart);
   canvas.addEventListener('touchstart', onPressStart, { passive: true });
   window.addEventListener('mouseup', onPressEnd);
@@ -3001,6 +3005,9 @@ function setupMainHitPoint(player) {
     tick();
   };
 
+  // 모바일: 가만히 누르고 있으면 브라우저의 '길게 누르기'(메뉴/선택)가 끼어들어 터치가 취소됩니다. 캔버스에서는 막습니다.
+  canvas.addEventListener('touchstart', (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   canvas.addEventListener('mousedown', onPressStart);
   canvas.addEventListener('touchstart', onPressStart, { passive: true });
   // 캔버스 밖에서 손을 떼는 경우까지 잡기 위해 window에도 걸어둡니다.
