@@ -635,7 +635,7 @@ const PROJECTS = [
   {
     title: "볼루록 갤러리",
     category: "2차창작 · 블루록 x 트릭컬 리바이브 스타일 인터랙션 데모 (여체화)",
-    description: "트릭컬 리바이브의 화풍과 모션 분위기를 참고한 패러디 작업입니다.\n원화, 파츠분리, 모션 구성을 직접 작업했습니다.\n화살표로 11종의 모션을 넘겨볼 수 있고, 직접 상호작용도 가능합니다.\n위의 버튼으로 실제 사이트로 이동할 수 있습니다.",
+    description: "트릭컬 리바이브의 화풍과 모션 분위기를 참고한 패러디 작업입니다.\n원화, 파츠분리, 모션 구성을 직접 작업했습니다.\n화살표로 모션을 넘겨볼 수 있고, 직접 상호작용도 가능합니다.\n위의 버튼으로 실제 사이트로 이동할 수 있습니다.",
     // CUSTOMIZE: 썸네일에 실제 모션을 재생하고 싶으면 아래 jsonUrl/atlasUrl을
     // 채우고 isDemo를 true로 바꾸세요. (isDemo가 true여도 linkUrl이 있으면
     // 클릭 시 모달이 아니라 이 카드에 넣은 linkUrl로 이동합니다)
@@ -718,10 +718,10 @@ const PROJECTS = [
   }
   /* ▼ 스파인 여러 개 + 시선 따라가기 예시 (roha 파일이 준비되면 앞뒤 주석 표시를 지우고 쓰세요. 앞 항목 끝에 쉼표가 있는지 확인)
   {
-    title: "슬라임 & 로하",
+    title: "오너 캐릭터",
     category: "개인 작업물 · 캐릭터 애니메이션",
     year: 2026,
-    description: "마우스를 따라 시선이 움직이는 캐릭터입니다.",
+    description: "2가지 형태의 오너 캐릭터입니다.\n원화, 파츠분리, 모션 구성을 직접 작업했습니다.\n화살표로 모션을 넘겨볼 수 있고, 직접 상호작용도 가능합니다.",
     isDemo: true,
     badgeType: "personal",
     jsonUrl: "assets/slime/slime.json",
@@ -730,7 +730,7 @@ const PROJECTS = [
     lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
     viewport: { x: -500, y: -100, width: 1000, height: 1000 },   // ★ 두 캐릭터가 모두 들어오도록 조절하세요
     illustrator: { name: "로하" },
-    controlBones: []
+    controlBones: ["cheek", "atama"]
   },
   */
   /* ▼ 영상 카드 예시 (Live2D 버튜버 모델 등). 파일을 넣은 뒤 이 블록의 앞뒤 주석 표시를 지우고 쓰세요. (앞 항목 끝에 쉼표가 있는지 확인)
@@ -1428,6 +1428,7 @@ function disposeModalExtras() {
 }
 let workModalAnimNames = [];   // 현재 모달에서 전환 가능한 모션 이름들
 let workModalAnimIndex = -1;   // 현재 재생 중인 모션의 인덱스
+let workModalNavEnabled = false; // 모션이 2개 이상인 카드에서만 ‹› 화살표/모션 라벨을 보여줌
 let workModalEmbed = null;     // 임베드 월페이퍼 모달: { frame, cardIndex }
 let workModalHintTimer = null;
 const workModalDownload = document.getElementById('work-modal-download');
@@ -1540,6 +1541,11 @@ async function openWorkModal(i) {
       if (proj.lookAt) workModalLook = attachLookAt(player, proj.lookAt);   // 마우스 시선 따라가기 (옵션)
       workModalAnimNames = anims;
       workModalAnimIndex = Math.max(0, anims.indexOf(start));
+      // ‹› 화살표는 "넘겨볼 모션"이 2개 이상일 때만 보여줍니다.
+      //   톡/쓰다듬기/볼 당기기 같은 상호작용(interaction) 반응 모션은 따로 재생되는 것이라 개수에서 뺍니다.
+      //   (그래서 idle 하나 + 반응 모션만 있는 카드에는 화살표가 뜨지 않습니다. 화살표가 뜨는 카드의 목록은 그대로입니다.)
+      const reserved = new Set(inter ? [inter.hitAnimation, inter.angryAnimation, inter.releaseAnimation, inter.pullAnimation, inter.petAnimation, inter.petEndAnimation].filter(Boolean) : []);
+      workModalNavEnabled = anims.filter((n) => !reserved.has(n)).length >= 2;
       updateAnimNav();
       suppressStageClickPause(player);
       // 메인 캐릭터와 같은 상호작용(톡/쓰다듬기/볼 당기기)
@@ -2073,6 +2079,7 @@ function closeWorkModal() {
   updateIkHint([]);
   workModalAnimNames = [];
   workModalAnimIndex = -1;
+  workModalNavEnabled = false;
   updateAnimNav();
 }
 
@@ -2096,10 +2103,10 @@ function updateIkHint(bones) {
 // 동작과 구분이 안 돼서 볼을 당겼다 놓을 때마다 모션이 바뀌는 문제가 있었어요.
 // 그래서 스와이프는 빼고 버튼/키보드만 남겼습니다.)
 function updateAnimNav() {
-  const has = workModalAnimNames.length > 1;
+  const has = workModalNavEnabled && workModalAnimNames.length > 1;
   workModalPrevBtn.hidden = !has;
   workModalNextBtn.hidden = !has;
-  if (workModalAnimNames.length && workModalAnimIndex >= 0) {
+  if (has && workModalAnimIndex >= 0) {
     const name = workModalAnimNames[workModalAnimIndex];
     workModalAnimLabel.textContent = name + ' · ' + (workModalAnimIndex + 1) + '/' + workModalAnimNames.length;
     workModalAnimLabel.hidden = false;
@@ -2109,7 +2116,7 @@ function updateAnimNav() {
 }
 
 function goToAnimation(step) {
-  if (!workModalPlayer || workModalAnimNames.length < 2) return;
+  if (!workModalPlayer || !workModalNavEnabled || workModalAnimNames.length < 2) return;
   const n = workModalAnimNames.length;
   workModalAnimIndex = (workModalAnimIndex + step + n) % n;
   const name = workModalAnimNames[workModalAnimIndex];
@@ -2195,7 +2202,10 @@ const MAIN_CHARACTER = {
   // [x, y, width, height] — (x,y)는 뷰포트 왼쪽 아래 모서리, width/height는 보이는 범위.
   // 지금 값은 "어깨 위(가슴 윗부분)부터 머리 위 여유 공간까지"를 기준으로 잡아둔 값이라,
   // 리그마다 몸 크기가 다르니 너무 타이트하거나 헐렁하면 이 네 숫자만 조절하면 됩니다.
-  viewport: { x: -320, y: 430, width: 640, height: 700 }
+  // slime 실측값: 전체 범위 x -290~328, y -34~422 / atama(머리) 위치 (13, 351)
+  //   → 가슴 윗부분(y≈110)부터 머리 위 여유(y≈490)까지 380×380 정사각형으로 잡음.
+  //   (전체가 다 보이게 하려면 { x: -330, y: -60, width: 680, height: 560 } 정도로)
+  viewport: { x: -190, y: 110, width: 380, height: 380 }
 };
 // 위 두 값으로 실제 SpinePlayer에 넘길 controlBones 목록을 자동으로 만듭니다.
 // (dragBone과 hitBone이 다른 이름이면 자동으로 빨간 점이 2개가 됩니다)
