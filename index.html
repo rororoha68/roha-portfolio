@@ -11,13 +11,14 @@
   바꿔야 할 위치는 "CUSTOMIZE" 주석으로 표시해뒀어요.
 ============================================================ -->
 
+<link rel="preconnect" href="https://unpkg.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 
 <!-- Spine Web Player (esotericsoftware 공식 CDN) -->
-<script src="https://unpkg.com/@esotericsoftware/spine-player@4.3.*/dist/iife/spine-player.js"></script>
-<link rel="stylesheet" href="https://unpkg.com/@esotericsoftware/spine-player@4.3.*/dist/spine-player.css">
+<script src="https://unpkg.com/@esotericsoftware/spine-player@4.3.13/dist/iife/spine-player.js"></script>
+<link rel="stylesheet" href="https://unpkg.com/@esotericsoftware/spine-player@4.3.13/dist/spine-player.css">
 
 <style>
   :root{
@@ -68,6 +69,17 @@
   .pc-notice[hidden]{ display: none; }
   .pc-notice button{ flex: none; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(16,19,15,.12); color: #10130f; font-size: 16px; line-height: 1; cursor: pointer; }
   .pc-notice button:hover{ background: rgba(16,19,15,.25); }
+  .data-notice{ background: #1c2226; color: var(--ink); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .data-notice[hidden]{ display: none; }
+  .data-notice .data-saver-btn{ flex: none; width: auto; height: auto; padding: 6px 12px; border: 1px solid var(--bone); border-radius: 999px; background: transparent; color: var(--bone); font: inherit; font-size: 12px; cursor: pointer; }
+  .data-notice .data-saver-btn[aria-pressed="true"]{ background: var(--bone); color: #10130f; }
+  .data-notice button.data-close{ background: rgba(255,255,255,.1); color: var(--ink); }
+  .saver-tag{ position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); padding: 8px 14px; border-radius: 999px; background: rgba(8,10,11,.7); color: var(--ink-dim); font-family: var(--mono); font-size: 12px; text-align: center; pointer-events: none; z-index: 2; }
+  @media (max-width: 900px), (pointer: coarse){
+    /* 모바일 GPU 부담 줄이기: 스파인 캔버스 위에 겹치는 blur 효과 제거 */
+    header{ backdrop-filter: none; background: rgba(18,21,23,0.96); }
+    .work-modal-overlay{ backdrop-filter: none; background: rgba(8,10,11,0.92); }
+  }
   header{ position: sticky; top: 0; z-index: 50; background: rgba(18,21,23,0.85); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
   .nav{ display: flex; align-items: center; justify-content: space-between; padding: 16px 28px; max-width: 1180px; margin: 0 auto; }
   .brand{ font-family: var(--mono); font-size: 13px; color: var(--ink-dim); display: flex; align-items: center; gap: 8px; letter-spacing: 0.02em; }
@@ -102,14 +114,14 @@
 
   /* ---------- INTERACTIVE FACE ---------- */
   .face-wrap{ position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; z-index: 2; user-select: none; -webkit-user-select: none; }
-  .hero-spine-stage{
+  .main-spine-stage{
     width: min(380px, 80vw); height: min(380px, 80vw);
     /* ★ 버그였던 지점: 여기 overflow:hidden + border-radius:50%가 캔버스를 "시각적으로"
        원형으로 잘라줬지만, 크롬 계열 브라우저는 이 클리핑을 히트테스트(포인터 이벤트
        판정)에도 그대로 적용합니다. 그래서 손가락/마우스가 원 밖(정사각형 캔버스의
        모서리, 눈에는 안 보이는 부분)으로 나가는 순간 canvas가 더 이상 mousemove를
        받지 못해 드래그가 그 자리에서 얼어붙었습니다(마우스를 놓아도 이미 좌표 갱신이
-       멈춘 뒤라 반응이 없었습니다). overflow:hidden을 빼고, 아래 .hero-spine-player에
+       멈춘 뒤라 반응이 없었습니다). overflow:hidden을 빼고, 아래 .main-spine-player에
        CSS mask로 원형을 "그리기만" 하도록 바꿨습니다 — mask는 렌더링만 건드리고
        포인터 히트 영역은 그대로 정사각형 전체로 남기 때문에, 원 밖으로 나가도 드래그가
        끊기지 않습니다. */
@@ -118,7 +130,8 @@
     border: 2.5px solid var(--bone);
     touch-action: none;
   }
-  .hero-spine-player{
+  .main-spine-player{
+    position: relative; z-index: 1;
     width: 100%; height: 100%;
     -webkit-mask-image: radial-gradient(circle closest-side, #000 97%, transparent 100%);
             mask-image: radial-gradient(circle closest-side, #000 97%, transparent 100%);
@@ -127,6 +140,11 @@
     -webkit-mask-repeat: no-repeat;
             mask-repeat: no-repeat;
   }
+  /* 함께 표시되는 추가 캐릭터(companions): 메인 캐릭터와 같은 크기로 겹쳐 놓고, 클릭/드래그는 아래(또는 위)의
+     메인 캐릭터가 그대로 받도록 포인터 이벤트를 통과시킵니다. */
+  .main-spine-companion{ position: absolute; inset: 0; pointer-events: none; }
+  .main-spine-companion.is-back{ z-index: 0; }
+  .main-spine-companion.is-front{ z-index: 2; }
   .face-hint{ font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .face-hint .k{ color: var(--bone); }
   .face-hint .k2{ color: var(--ik); }
@@ -134,24 +152,24 @@
 
   /* 쓰다듬기(pet) 하트 이펙트: 원 위에 얹히는 투명 레이어(포인터 이벤트는 통과시킵니다).
      쓰다듬는 동안 정수리 점 근처에서 하트가 부드럽게 위로 떠올라요. */
-  .hero-effect-layer{ position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 3; }
-  .hero-star{
+  .main-effect-layer{ position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 3; }
+  .main-star{
     position: absolute; top: 0; left: 0; font-size: 30px; color: #ffd166;
     text-shadow: 0 0 8px rgba(255,209,102,0.85);
     transform: translate(-50%,-50%); will-change: transform, opacity;
-    animation: heroStarBurst .6s ease-out forwards;
+    animation: mainStarBurst .6s ease-out forwards;
   }
-  @keyframes heroStarBurst{
+  @keyframes mainStarBurst{
     0%{ transform: translate(-50%,-50%) scale(0.3) rotate(0deg); opacity: 1; }
     100%{ transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1.1) rotate(var(--rot)); opacity: 0; }
   }
-  .hero-heart{
+  .main-heart{
     position: absolute; top: 0; left: 0; font-size: 26px; color: #ff6f91;
     text-shadow: 0 0 8px rgba(255,111,145,0.85);
     transform: translate(-50%,-50%); will-change: transform, opacity;
-    animation: heroHeartFloat .9s ease-out forwards;
+    animation: mainHeartFloat .9s ease-out forwards;
   }
-  @keyframes heroHeartFloat{
+  @keyframes mainHeartFloat{
     0%{ transform: translate(-50%,-50%) translateY(0) scale(0.5); opacity: 0.9; }
     20%{ transform: translate(calc(-50% + var(--dx)), -50%) translateY(-6px) scale(1); opacity: 1; }
     100%{ transform: translate(calc(-50% + var(--dx)), -50%) translateY(var(--dy)) scale(0.85); opacity: 0; }
@@ -212,7 +230,11 @@
   .work-card:hover{ border-color: var(--bone); }
   .work-stage{ aspect-ratio: 16 / 10.5; background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/20px 20px, var(--bg); position: relative; display: flex; align-items: center; justify-content: center; }
   .work-stage.is-live{ cursor: pointer; }
-  .work-stage .spine-player-embed{ width: 100%; height: 100%; pointer-events: none; }
+  .work-stage .spine-player-embed{ width: 100%; height: 100%; pointer-events: none; position: relative; z-index: 1; }
+  /* 추가 스파인(companions): 메인 스파인과 같은 크기로 겹쳐 올립니다. 클릭은 그대로 카드/모달로 통과. */
+  .spine-companion{ position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .spine-companion.is-back{ z-index: 0; }
+  .spine-companion.is-front{ z-index: 2; }
   /* 월페이퍼 엔진용 웹 월페이퍼를 그대로 끼워 넣는 iframe (카드 썸네일 / 모달 공용) */
   .wp-embed{ position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #1a1a22; }
   .work-stage .wp-embed{ pointer-events: none; }   /* 카드에서는 클릭이 카드(모달 열기)로 가도록 */
@@ -251,7 +273,7 @@
   /* ---------- WORK MODAL (큰 상호작용 뷰) ---------- */
   .work-modal-overlay{ position: fixed; inset: 0; z-index: 200; background: rgba(8,10,11,0.8); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: 24px; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
   .work-modal-overlay.open{ opacity: 1; pointer-events: auto; }
-  /* ★ 버그였던 지점(데모 카드 드래그 멈춤): 히어로 원형 캐릭터와 똑같은 원인입니다.
+  /* ★ 버그였던 지점(데모 카드 드래그 멈춤): 메인 원형 캐릭터와 똑같은 원인입니다.
      예전엔 .work-modal 하나에 border-radius + overflow:hidden을 같이 걸어서 안의
      Spine 캔버스(.work-modal-stage)까지 통째로 클리핑했는데, 스테이지의 아래쪽
      모서리가 모달의 둥근 모서리와 정확히 맞닿아 있어서, 그 모션 화면을 마우스로
@@ -272,8 +294,8 @@
   .work-modal-close{ flex: none; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--ink); font-size: 16px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: border-color .2s, color .2s; }
   .work-modal-close:hover{ border-color: var(--bone); color: var(--bone); }
   .work-modal-stage{ flex: 1; min-height: min(60vh, 560px); background: radial-gradient(var(--line) 1px, transparent 1px) 0 0/24px 24px, var(--bg); position: relative; border-radius: 0 0 var(--radius) var(--radius); }
-  .work-modal-player{ width: 100%; height: 100%; }
-  /* 크게보기 상호작용 이펙트(하트/별) 레이어 — 모양은 .hero-heart / .hero-star 를 그대로 씁니다 */
+  .work-modal-player{ width: 100%; height: 100%; position: relative; z-index: 1; }
+  /* 크게보기 상호작용 이펙트(하트/별) 레이어 — 모양은 .main-heart / .main-star 를 그대로 씁니다 */
   .work-modal-effect-layer{ position: absolute; inset: 0; pointer-events: none; overflow: visible; z-index: 8; }
   .work-modal-actions{ display: flex; align-items: center; gap: 10px; flex: none; }
   .work-modal-download{ display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--bone); text-decoration: none; border: 1px solid var(--bone); border-radius: 999px; padding: 7px 14px; white-space: nowrap; transition: background .2s, color .2s; }
@@ -335,6 +357,11 @@
   <span>💻 이 포트폴리오는 <b>PC 접속을 권장</b>합니다. 모바일에서는 일부 작업물이 느리게 동작할 수 있습니다.</span>
   <button type="button" id="pc-notice-close" aria-label="안내 닫기">×</button>
 </div>
+<div class="pc-notice data-notice" id="data-notice" role="note" hidden>
+  <span>📶 이 사이트는 Spine 애니메이션 데이터를 불러와서 <b>모바일 데이터가 많이 사용될 수 있습니다.</b> 데이터 요금이 걱정되시면 <b>Wi-Fi 접속을 권장</b>드리며, 작업물을 크게 보거나 월페이퍼를 열면 추가 데이터가 사용됩니다.</span>
+  <button type="button" class="data-saver-btn" id="data-saver-btn" aria-pressed="false">데이터 절약 모드</button>
+  <button type="button" class="data-close" id="data-notice-close" aria-label="안내 닫기">×</button>
+</div>
 
 <header>
   <nav class="nav">
@@ -363,9 +390,9 @@
   </div>
 
   <div class="face-wrap">
-    <div class="hero-spine-stage" id="hero-spine-stage">
-      <div class="hero-spine-player" id="hero-spine-player"></div>
-      <div class="hero-effect-layer" id="hero-effect-layer"></div>
+    <div class="main-spine-stage" id="main-spine-stage">
+      <div class="main-spine-player" id="main-spine-player"></div>
+      <div class="main-effect-layer" id="main-effect-layer"></div>
     </div>
     <div class="face-hint">
       <span><span class="k3">●</span> 정수리(빨간 점)를 톡 누르면 콩콩, 누른 채 문지르면 쓰다듬기 · <span class="k2">●</span> 볼(빨간 점)을 당기면 잡아당겨져요 — 놓으면 원래대로</span>
@@ -524,6 +551,13 @@
                  15~30초, 가로 1280px 이하 정도를 권장합니다.
      posterUrl: "assets/live2d/poster.jpg"   (선택) 영상이 로딩되기 전에 보이는 대표 이미지
      viewport:  영상 카드에서는 {width, height}만 의미 있고 화면 비율을 정합니다. (예: 세로 영상이면 {width: 9, height: 16})
+   companions: [ { jsonUrl, atlasUrl, layer: "front"|"back", viewport? } ]   (선택) 스파인을 여러 개 겹쳐서 함께 보여줍니다.
+                 예) slime(메인 jsonUrl/atlasUrl) + roha(companions). 같은 스파인 좌표계로 그려진 파일이어야 하고,
+                 위치가 맞도록 이 작업물의 viewport를 꼭 적어주세요. 카드 썸네일과 크게 보기 모두에 적용되며,
+                 같은 이름의 모션이 있으면 함께 바뀝니다. 추가 스파인은 모션만 재생합니다(상호작용은 메인만).
+   lookAt: { bone: "atama", range: 50, smooth: 14, strength: 1 }   (선택) 캐릭터가 마우스를 따라보게 합니다.
+                 bone 뼈가 마우스 방향으로 range 한도 안에서 움직이며, 메인과 companions 모두에 적용됩니다.
+                 (같은 뼈를 쓰는 interaction(톡/쓰다듬기)과는 같이 쓰지 마세요.)
    year: 2026   (선택) 작업 연도. 적으면 카드 카테고리 앞에 "2026 ·" 으로 표시되고,
                  연도가 2개 이상이면 위쪽 필터에 연도 버튼이 자동으로 생깁니다.
 
@@ -547,7 +581,7 @@
                   이동하지 않고 포트폴리오 안의 모달이 열리며, 이동은 이 버튼을 눌렀을 때만 일어납니다)
      siteLabel:   siteUrl 버튼 글자 바꾸기
      interaction: (이 필드가 있으면 카드에 "✋ 상호작용" 배지가 자동으로 붙습니다. embedUrl 카드도 마찬가지)
-                  크게보기에서 히어로 캐릭터와 같은 상호작용(톡 치기 / 쓰다듬기 / 볼 당기기)을 켭니다.
+                  크게보기에서 메인 캐릭터와 같은 상호작용(톡 치기 / 쓰다듬기 / 볼 당기기)을 켭니다.
                   { dragBone, hitBone, hitAnimation, angryAnimation, releaseAnimation,
                     pullAnimation, petAnimation, petEndAnimation, hint } — 전부 선택 사항이고,
                   뼈 이름이 없으면 해당 상호작용만 빠집니다. (아래 볼루록 갤러리 카드 참고)
@@ -622,7 +656,7 @@ const PROJECTS = [
       { name: "트릭컬 리바이브 (에피드 게임즈)", url: "https://trickcal.com/" }
     ],
     controlBones: ["cheek", "atama"],
-    // ★ 크게보기 상호작용(히어로 캐릭터와 동일):
+    // ★ 크게보기 상호작용(메인 캐릭터와 동일):
     //   atama(정수리) 톡 = hit → hit_end + 별 / atama 누른 채 움직이기 = pet_idle → pet_end + 하트
     //   cheek(볼) 잡고 있는 동안 = pull_idle, 놓으면 pull_end + 스프링으로 제자리 복귀
     interaction: {
@@ -681,6 +715,23 @@ const PROJECTS = [
     original: { name: "pop'n music", url: "https://www.konami.com/amusement/video/popn/" },
     controlBones: []
   }
+  /* ▼ 스파인 여러 개 + 시선 따라가기 예시 (roha 파일이 준비되면 앞뒤 주석 표시를 지우고 쓰세요. 앞 항목 끝에 쉼표가 있는지 확인)
+  {
+    title: "슬라임 & 로하",
+    category: "개인 작업물 · 캐릭터 애니메이션",
+    year: 2026,
+    description: "마우스를 따라 시선이 움직이는 캐릭터입니다.",
+    isDemo: true,
+    badgeType: "personal",
+    jsonUrl: "assets/slime/slime.json",
+    atlasUrl: "assets/slime/slime.atlas",
+    companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front" } ],
+    lookAt: { bone: "atama", range: 50 },
+    viewport: { x: -500, y: -100, width: 1000, height: 1000 },   // ★ 두 캐릭터가 모두 들어오도록 조절하세요
+    illustrator: { name: "로하" },
+    controlBones: []
+  },
+  */
   /* ▼ 영상 카드 예시 (Live2D 버튜버 모델 등). 파일을 넣은 뒤 이 블록의 앞뒤 주석 표시를 지우고 쓰세요. (앞 항목 끝에 쉼표가 있는지 확인)
   {
     title: "Live2D 버튜버 모델",
@@ -725,31 +776,83 @@ const WORKS_PER_PAGE = 6;
 let worksPage = 0;
 let worksLoaded = false;        // window load 이후에만 Spine 플레이어를 만들 수 있음
 const cardPlayers = {};         // 프로젝트 index → 현재 살아있는 썸네일 SpinePlayer
+const cardCompanions = {};      // 프로젝트 index → companions(추가 스파인) 핸들
+const cardLooks = {};           // 프로젝트 index → 시선 따라가기(lookAt) 핸들
 
 // ★ 요청 반영: 화면 밖으로 스크롤된 카드는 자동 일시정지, 다시 보이면 재생합니다.
 //   (크게보기 모달이 열려 있는 동안엔 보이는 카드도 전부 멈춰 있어야 하므로 cardsSuspended가 우선)
 let cardsSuspended = false;
 const cardOffscreen = new Set();   // 지금 화면 밖에 있는 카드의 프로젝트 index
+const cardSeen = new Set();        // 지금 화면 근처(관찰 범위 안)에 있는 카드의 프로젝트 index
+const cardInitStarted = new Set(); // 이미 썸네일 로딩을 시작한 카드 (중복 생성 방지)
+
+// ★ 데이터 절약 모드: 켜져 있으면 카드 썸네일/월페이퍼를 자동으로 불러오지 않고,
+//   카드를 눌러 크게 볼 때만 데이터를 씁니다. (브라우저 데이터 절약 설정/2G 회선이면 자동으로 켜짐)
+const DATA_SAVER_KEY = 'dataSaverMode';
+function detectDefaultDataSaver() {
+  const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (!c) return false;
+  return !!c.saveData || /(^|-)2g$/.test(c.effectiveType || '');
+}
+let dataSaver = detectDefaultDataSaver();
+try {
+  const saved = localStorage.getItem(DATA_SAVER_KEY);
+  if (saved === '1') dataSaver = true; else if (saved === '0') dataSaver = false;
+} catch (err) { /* noop */ }
+
+function maybeLoadCard(i) {
+  if (dataSaver || !worksLoaded || !cardSeen.has(i) || cardsSuspended) return;
+  const proj = PROJECTS[i];
+  if (!proj || !proj.isDemo || proj.embedUrl || proj.videoUrl) return;   // 임베드/영상 카드는 applyCardState가 담당
+  if (cardInitStarted.has(i) || cardPlayers[i]) return;
+  cardInitStarted.add(i);
+  initCardPlayer(proj, i);
+}
+function applyDataSaverUI() {
+  liveRefs.forEach((ref, idx) => {
+    if (!ref || !ref.stage) return;
+    const proj = PROJECTS[idx];
+    const needsLoad = proj && !proj.videoUrl && !cardPlayers[idx] && !(proj.embedUrl && ref.embedFrame && ref.embedFrame.getAttribute('src') !== 'about:blank');
+    let tag = ref.stage.querySelector('.saver-tag');
+    if (dataSaver && needsLoad) {
+      if (!tag) { tag = document.createElement('div'); tag.className = 'saver-tag'; tag.textContent = '💤 데이터 절약 모드 · 클릭하면 크게 보기'; ref.stage.appendChild(tag); }
+    } else if (tag) tag.remove();
+    if (ref.idleTag && dataSaver && !cardPlayers[idx]) ref.idleTag.textContent = '⏸ 절약';
+  });
+}
+function setDataSaver(on) {
+  dataSaver = !!on;
+  try { localStorage.setItem(DATA_SAVER_KEY, dataSaver ? '1' : '0'); } catch (err) { /* noop */ }
+  liveRefs.forEach((ref, idx) => { maybeLoadCard(idx); applyCardState(idx); });
+  applyDataSaverUI();
+  const btn = document.getElementById('data-saver-btn');
+  if (btn) { btn.setAttribute('aria-pressed', dataSaver ? 'true' : 'false'); btn.textContent = dataSaver ? '데이터 절약 모드 켜짐' : '데이터 절약 모드'; }
+}
+
 function applyCardState(i) {
   const run = !cardsSuspended && !cardOffscreen.has(i);
   const pl = cardPlayers[i];
   if (pl) { try { if (run) pl.play(); else pl.pause(); } catch (err) { /* noop */ } }
+  const comp = cardCompanions[i];
+  if (comp) comp.players.forEach((cp) => { try { if (run) cp.play(); else cp.pause(); } catch (err) { /* noop */ } });
   const ref = liveRefs[i];
   const v = ref && ref.video;
   if (v) { try { if (run) { const pr = v.play(); if (pr && pr.catch) pr.catch(() => {}); } else v.pause(); } catch (err) { /* noop */ } }
   const f = ref && ref.embedFrame;
   if (f && PROJECTS[i] && PROJECTS[i].embedUrl) {
-    if (run) { if (f.getAttribute('src') === 'about:blank') f.src = PROJECTS[i].embedUrl; }
+    if (run) { if (!dataSaver && f.getAttribute('src') === 'about:blank') f.src = PROJECTS[i].embedUrl; }
     else if (f.getAttribute('src') !== 'about:blank') f.src = 'about:blank';
   }
 }
 const cardVisObserver = new IntersectionObserver((entries) => {
   entries.forEach((e) => {
     const i = Number(e.target.dataset.idx);
-    if (e.isIntersecting) cardOffscreen.delete(i); else cardOffscreen.add(i);
+    if (e.isIntersecting) { cardOffscreen.delete(i); cardSeen.add(i); } else { cardOffscreen.add(i); cardSeen.delete(i); }
+    maybeLoadCard(i);   // 화면 근처에 왔을 때 처음 로딩 (안 보이는 카드는 데이터를 쓰지 않음)
     applyCardState(i);
+    applyDataSaverUI();
   });
-}, { rootMargin: '120px 0px' });
+}, { rootMargin: '200px 0px' });
 
 // ★ 필터: 종류(badgeType) / 연도(year). 인덱스는 항상 PROJECTS 기준을 그대로 씁니다.
 const worksFilter = { type: 'all', year: 'all' };
@@ -845,7 +948,7 @@ function buildCard(proj, i) {
       embedFrame = document.createElement('iframe');
       embedFrame.className = 'wp-embed';
       embedFrame.loading = 'lazy';
-      embedFrame.src = proj.embedUrl;
+      embedFrame.src = 'about:blank';   // 화면에 보일 때 applyCardState가 실제 주소를 채웁니다 (데이터 절약)
       embedFrame.title = proj.title;
       embedFrame.setAttribute('tabindex', '-1');
       embedFrame.setAttribute('aria-hidden', 'true');
@@ -969,6 +1072,8 @@ const worksPager = document.getElementById('works-pager');
 const worksPageCount = () => Math.max(1, Math.ceil(filteredIndices().length / WORKS_PER_PAGE));
 
 function disposeCardPlayers() {
+  Object.keys(cardCompanions).forEach((k) => { try { cardCompanions[k].dispose(); } catch (err) { /* noop */ } delete cardCompanions[k]; });
+  Object.keys(cardLooks).forEach((k) => { try { cardLooks[k].dispose(); } catch (err) { /* noop */ } delete cardLooks[k]; });
   Object.keys(cardPlayers).forEach((k) => {
     try { if (cardPlayers[k] && typeof cardPlayers[k].dispose === 'function') cardPlayers[k].dispose(); } catch (err) { /* noop */ }
     delete cardPlayers[k];
@@ -980,6 +1085,8 @@ function renderWorksPage(page, userInitiated) {
   disposeCardPlayers();          // 이전 페이지의 WebGL 컨텍스트 해제
   cardVisObserver.disconnect();  // 이전 카드 관찰 해제
   cardOffscreen.clear();
+  cardSeen.clear();
+  cardInitStarted.clear();
   grid.innerHTML = '';           // 월페이퍼 iframe도 함께 사라짐
   liveRefs.length = 0;
 
@@ -1037,11 +1144,13 @@ function buildProjectViewport(proj) {
   };
 }
 
+const animNamesCache = new Map();   // jsonUrl -> Promise<string[]> (같은 스켈레톤 JSON을 다시 받지 않음)
 async function pickStartAnimation(jsonUrl, preferred = 'idle') {
   try {
-    const res = await fetch(jsonUrl);
-    const data = await res.json();
-    const names = Object.keys((data && data.animations) || {});
+    if (!animNamesCache.has(jsonUrl)) {
+      animNamesCache.set(jsonUrl, fetch(jsonUrl).then((res) => res.json()).then((data) => Object.keys((data && data.animations) || {})));
+    }
+    const names = await animNamesCache.get(jsonUrl);
     if (!names.length) return null;
     return names.includes(preferred) ? preferred : names[0];
   } catch (err) {
@@ -1061,6 +1170,161 @@ function forcePlay(player, name) {
   requestAnimationFrame(() => {
     try { if (typeof player.play === 'function') player.play(); } catch (err) { /* noop */ }
   });
+}
+
+// ---------- 시선 따라가기: atama 뼈를 마우스 쪽으로 움직입니다 ----------
+// 작업물에 lookAt: { bone: "atama", range: 50, smooth: 14, strength: 1 } 을 넣으면
+//   카드 썸네일과 크게 보기에서 그 뼈가 마우스 방향으로 (range 한도 안에서) 따라옵니다.
+//   - bone: 따라갈 뼈 이름 (생략하면 "atama")
+//   - range: 뼈가 기본 위치에서 움직일 수 있는 최대 거리 (스켈레톤 좌표 단위, 기본 50)
+//   - strength: 마우스까지 거리의 몇 배를 따라갈지 (기본 1 = 마우스 위치에 맞춤, 한도는 range)
+//   - smooth: 따라가는 부드러움. 클수록 빠르게 붙습니다 (기본 14)
+//   ※ 그 뼈의 x/y를 애니메이션이 키프레임으로 직접 움직이고 있으면 값이 덮어써져서 안 따라옵니다.
+//     (정수리 톡/쓰다듬기 상호작용(interaction)과 같은 뼈를 같이 쓰는 카드에는 켜지 마세요.)
+const lookPointer = { x: 0, y: 0, active: false };
+(function () {
+  const off = () => { lookPointer.active = false; };
+  window.addEventListener('pointermove', (e) => { lookPointer.x = e.clientX; lookPointer.y = e.clientY; lookPointer.active = true; }, { passive: true });
+  window.addEventListener('pointerup', (e) => { if (e.pointerType && e.pointerType !== 'mouse') off(); }, { passive: true });   // 터치는 손을 떼면 정면으로
+  window.addEventListener('pointercancel', off, { passive: true });
+  window.addEventListener('blur', off);
+  document.documentElement.addEventListener('mouseleave', off);
+})();
+
+function attachLookAt(player, cfg) {
+  const conf = cfg || {};
+  const boneName = conf.bone || 'atama';
+  const range = Number.isFinite(conf.range) ? conf.range : 50;
+  const strength = Number.isFinite(conf.strength) ? conf.strength : 1;
+  const smooth = Number.isFinite(conf.smooth) ? conf.smooth : 14;
+  let disposed = false, rafId = 0, last = performance.now();
+  let base = null;                    // 뼈의 기본(셋업) 로컬 위치
+  const look = { x: 0, y: 0 };        // 현재 로컬 오프셋
+  const applied = { x: 0, y: 0 };     // 지난 프레임에 실제로 써넣은 로컬 오프셋 (월드 좌표에서 빼서 "기본 위치"를 구하는 용도)
+  function frame(now) {
+    if (disposed) return;
+    rafId = requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, 0.05);
+    last = now;
+    try {
+      if (player.paused) return;
+      const skeleton = player.skeleton, renderer = player.sceneRenderer, canvas = player.canvas;
+      if (!skeleton || !renderer || !renderer.camera || !canvas) return;
+      const bone = skeleton.findBone(boneName);
+      if (!bone) return;
+      const pose = mainBonePose(bone);
+      if (!base) {
+        const sp = bone.data && bone.data.setupPose;
+        base = { x: Number.isFinite(sp && sp.x) ? sp.x : pose.x, y: Number.isFinite(sp && sp.y) ? sp.y : pose.y };
+        if (!Number.isFinite(base.x) || !Number.isFinite(base.y)) { base = null; return; }
+      }
+      let tx = 0, ty = 0;
+      if (lookPointer.active) {
+        const rect = canvas.getBoundingClientRect();
+        const world = mainBoneWorld(bone);
+        const m = bone.parent ? mainBoneWorldMatrix(bone.parent) : { a: 1, b: 0, c: 0, d: 1 };
+        if (rect.width > 0 && world && m) {
+          // 지금 월드 위치에서 내가 더한 오프셋을 빼면 "기본 위치"의 월드 좌표
+          const bx = world.x - (m.a * applied.x + m.b * applied.y);
+          const by = world.y - (m.c * applied.x + m.d * applied.y);
+          const pt = new spine.Vector3(lookPointer.x - rect.left, lookPointer.y - rect.top, 0);
+          renderer.camera.screenToWorld(pt, canvas.clientWidth, canvas.clientHeight);
+          let dx = (pt.x - skeleton.x - bx) * strength;
+          let dy = (pt.y - skeleton.y - by) * strength;
+          const len = Math.hypot(dx, dy);
+          if (len > range) { dx *= range / len; dy *= range / len; }
+          // 월드 방향 → 부모 기준 로컬 방향 (부모 행렬의 역행렬)
+          const det = m.a * m.d - m.b * m.c;
+          if (Math.abs(det) > 1e-6) { tx = (m.d * dx - m.b * dy) / det; ty = (-m.c * dx + m.a * dy) / det; }
+        }
+      }
+      const k = 1 - Math.exp(-smooth * dt);
+      look.x += (tx - look.x) * k;
+      look.y += (ty - look.y) * k;
+      pose.x = base.x + look.x;
+      pose.y = base.y + look.y;
+      applied.x = look.x; applied.y = look.y;
+    } catch (err) { /* noop */ }
+  }
+  rafId = requestAnimationFrame(frame);
+  return { dispose() { disposed = true; cancelAnimationFrame(rafId); } };
+}
+
+// ---------- 추가 스파인(companions) 겹쳐 올리기 ----------
+// 작업물에 companions: [ { jsonUrl, atlasUrl, layer: "front"|"back", viewport? } ] 를 넣으면
+//   메인 스파인 위(또는 뒤)에 같은 크기로 겹쳐서 함께 재생합니다. (예: slime + roha)
+//   ★ 위치가 정확히 맞으려면 작업물에 viewport를 꼭 적어주세요. (둘이 같은 스파인 좌표계로 그려진 파일이어야 합니다)
+//   - 같은 이름의 모션이 있으면 메인이 바뀔 때 함께 바뀝니다. (모달의 화살표/목록 포함)
+//   - 재생/일시정지도 메인과 같이 움직입니다.
+function createCompanionLayers(proj, hostEl, opts) {
+  const o = opts || {};
+  const list = (proj && proj.companions) || [];
+  const handle = { players: [], looks: [], els: [], disposed: false, _raf: 0 };
+  if (list.length && !(proj.viewport && Number.isFinite(proj.viewport.width))) {
+    console.warn('[Spine] companions를 쓰는 작업물에는 viewport를 지정해야 캐릭터 위치가 서로 맞습니다:', proj.title);
+  }
+  list.forEach(async (c) => {
+    if (!c || !c.jsonUrl || !c.atlasUrl) return;
+    const startAnim = await pickStartAnimation(c.jsonUrl, o.preferred || 'idle');
+    if (handle.disposed) return;
+    const el = document.createElement('div');
+    el.className = 'spine-companion ' + (c.layer === 'back' ? 'is-back' : 'is-front');
+    hostEl.appendChild(el);
+    handle.els.push(el);
+    new spine.SpinePlayer(el, {
+      skeleton: c.jsonUrl,
+      atlas: c.atlasUrl,
+      animation: startAnim || undefined,
+      viewport: buildProjectViewport({ viewport: c.viewport || proj.viewport }),
+      showControls: false,
+      interactive: false,
+      alpha: true,
+      backgroundColor: '#00000000',
+      premultipliedAlpha: true,
+      success: function (player) {
+        if (handle.disposed) { try { player.dispose(); } catch (err) { /* noop */ } return; }
+        const anims = player.skeleton.data.animations.map((a) => a.name);
+        forcePlay(player, startAnim || (anims.includes('idle') ? 'idle' : anims[0]));
+        handle.players.push(player);
+        if (proj.lookAt) handle.looks.push(attachLookAt(player, c.lookAt || proj.lookAt));
+        if (o.onReady) o.onReady(player);
+      },
+      error: function (player, msg) {
+        console.error('[Spine] 추가 스파인 로딩 실패:', c.jsonUrl, msg);
+      }
+    });
+  });
+  // 메인 플레이어의 재생/정지, 현재 모션 이름을 따라가게 합니다. (크게 보기용)
+  handle.syncWith = (getMain) => {
+    const tick = () => {
+      if (handle.disposed) return;
+      handle._raf = requestAnimationFrame(tick);
+      const m = getMain();
+      if (!m || !m.animationState) return;
+      const track = mainGetCurrentTrack(m.animationState);
+      const name = track && track.animation && track.animation.name;
+      handle.players.forEach((pl) => {
+        try {
+          if (pl.paused !== m.paused) { if (m.paused) pl.pause(); else pl.play(); }
+          if (name) {
+            const ct = mainGetCurrentTrack(pl.animationState);
+            const cn = ct && ct.animation && ct.animation.name;
+            if (cn !== name && pl.skeleton.data.findAnimation(name)) pl.setAnimation(name, true);
+          }
+        } catch (err) { /* noop */ }
+      });
+    };
+    handle._raf = requestAnimationFrame(tick);
+  };
+  handle.dispose = () => {
+    handle.disposed = true;
+    cancelAnimationFrame(handle._raf);
+    handle.looks.forEach((l) => { try { l.dispose(); } catch (err) { /* noop */ } });
+    handle.players.forEach((pl) => { try { pl.dispose(); } catch (err) { /* noop */ } });
+    handle.els.forEach((el) => el.remove());
+    handle.players.length = 0; handle.looks.length = 0; handle.els.length = 0;
+  };
+  return handle;
 }
 
 // ---------- 작은 카드: idle 썸네일 초기화 ----------
@@ -1090,6 +1354,7 @@ async function initCardPlayer(proj, i) {
       // 모션들은 카드를 클릭해 모달을 열면 그 안에서 화살표로 직접 넘겨볼 수
       // 있습니다.
       forcePlay(player, start);
+      if (proj.lookAt) cardLooks[i] = attachLookAt(player, proj.lookAt);   // 마우스 시선 따라가기 (옵션)
       if (ref.idleTag) ref.idleTag.textContent = '▶ ' + start;
       // 모달이 열려 있거나 화면 밖에서 늦게 로딩이 끝난 카드는 바로 일시정지
       // (forcePlay가 다음 프레임에 play()를 한 번 더 부르므로 두 프레임 뒤에 상태를 적용합니다)
@@ -1100,11 +1365,19 @@ async function initCardPlayer(proj, i) {
       if (ref.idleTag) ref.idleTag.textContent = '⚠ 로딩 실패';
     }
   });
+  // 추가 스파인(companions)이 있으면 같은 스테이지에 겹쳐 올립니다.
+  if (proj.companions && proj.companions.length) {
+    cardCompanions[i] = createCompanionLayers(proj, ref.stage, {
+      preferred: startAnim || 'idle',
+      onReady: () => requestAnimationFrame(() => requestAnimationFrame(() => applyCardState(i)))   // 화면 밖/모달 중이면 바로 멈춤
+    });
+  }
 }
 
 function initPageCardPlayers() {
-  const start = worksPage * WORKS_PER_PAGE;
-  filteredIndices().slice(start, start + WORKS_PER_PAGE).forEach((i) => initCardPlayer(PROJECTS[i], i));
+  // 예전엔 현재 페이지의 모든 카드를 한꺼번에 만들었지만, 이제는 화면 근처에 온 카드만 만듭니다.
+  liveRefs.forEach((ref, idx) => maybeLoadCard(idx));
+  applyDataSaverUI();
 }
 
 window.addEventListener('load', () => {
@@ -1132,6 +1405,12 @@ const workModalPrevBtn = document.getElementById('work-modal-prev');
 const workModalNextBtn = document.getElementById('work-modal-next');
 const workModalAnimLabel = document.getElementById('work-modal-anim-label');
 let workModalPlayer = null;
+let workModalCompanions = null;   // 크게 보기: companions(추가 스파인) 핸들
+let workModalLook = null;         // 크게 보기: 시선 따라가기 핸들
+function disposeModalExtras() {
+  if (workModalCompanions) { workModalCompanions.dispose(); workModalCompanions = null; }
+  if (workModalLook) { workModalLook.dispose(); workModalLook = null; }
+}
 let workModalAnimNames = [];   // 현재 모달에서 전환 가능한 모션 이름들
 let workModalAnimIndex = -1;   // 현재 재생 중인 모션의 인덱스
 let workModalEmbed = null;     // 임베드 월페이퍼 모달: { frame, cardIndex }
@@ -1143,17 +1422,23 @@ const workModalSiteLink = document.getElementById('work-modal-sitelink');
 //   Spine 모션/월페이퍼 iframe을 모두 일시정지하고, 모달을 닫으면 다시 재생합니다.
 //   - Spine 썸네일: player.pause() / player.play()
 //   - 월페이퍼 iframe: 내부를 멈출 방법이 없어서 src를 비웠다가(about:blank) 닫을 때 복구
+function setMainRunning(run) {
+  [mainSpinePlayer].concat(mainCompanionPlayers).forEach((pl) => {
+    try { if (pl) { if (run) pl.play(); else pl.pause(); } } catch (err) { /* noop */ }
+  });
+}
+let mainOnscreen = true;   // 맨 위 메인 캐릭터가 화면에 보이는지 (안 보이면 멈춰서 CPU/배터리 절약)
 function suspendBackgroundCards() {
   cardsSuspended = true;
-  // 상단 히어로 캐릭터도 함께 일시정지
-  try { if (typeof heroSpinePlayer !== 'undefined' && heroSpinePlayer && typeof heroSpinePlayer.pause === 'function') heroSpinePlayer.pause(); } catch (err) { /* noop */ }
+  // 상단 메인 캐릭터도 함께 일시정지
+  setMainRunning(false);
   liveRefs.forEach((ref, idx) => applyCardState(idx));
 }
 
 function resumeBackgroundCards() {
   cardsSuspended = false;
-  try { if (typeof heroSpinePlayer !== 'undefined' && heroSpinePlayer && typeof heroSpinePlayer.play === 'function') heroSpinePlayer.play(); } catch (err) { /* noop */ }
-  liveRefs.forEach((ref, idx) => applyCardState(idx));   // 화면 밖 카드는 계속 멈춰 있음
+  if (mainOnscreen) setMainRunning(true);
+  liveRefs.forEach((ref, idx) => { maybeLoadCard(idx); applyCardState(idx); });   // 화면 밖 카드는 계속 멈춰 있음
 }
 
 async function openWorkModal(i) {
@@ -1204,7 +1489,7 @@ async function openWorkModal(i) {
 
   // ★ 요청 반영: 모달에서도 상호작용이 되도록, PROJECTS의 controlBones에 적어둔 뼈마다
   //   마우스/터치로 잡아당길 수 있는 빨간 IK 핸들이 생깁니다. (없으면 빈 배열 = 상호작용 없음)
-  //   작은 카드 썸네일은 그대로 모션만 재생합니다. 히어로 캐릭터의 드래그 상호작용도 따로 유지됩니다.
+  //   작은 카드 썸네일은 그대로 모션만 재생합니다. 메인 캐릭터의 드래그 상호작용도 따로 유지됩니다.
   // ★ 요청 반영: interaction이 없는 카드는 크게보기에서 상호작용이 아예 불가능합니다.
   //   (controlBones가 적혀 있어도 빨간 IK 핸들을 만들지 않습니다 — 모션 전환/재생 컨트롤만 남음)
   const inter = proj.interaction || null;
@@ -1212,6 +1497,7 @@ async function openWorkModal(i) {
     ? Array.from(new Set([inter.dragBone, inter.hitBone].filter(Boolean)))
     : [];
   if (workModalInteraction) { workModalInteraction.dispose(); workModalInteraction = null; }
+  disposeModalExtras();
   updateIkHint(bones);
 
   const startAnim = await pickStartAnimation(proj.jsonUrl);
@@ -1236,11 +1522,12 @@ async function openWorkModal(i) {
       const anims = player.skeleton.data.animations.map(a => a.name);
       const start = startAnim || (anims.includes('idle') ? 'idle' : anims[0]);
       forcePlay(player, start);
+      if (proj.lookAt) workModalLook = attachLookAt(player, proj.lookAt);   // 마우스 시선 따라가기 (옵션)
       workModalAnimNames = anims;
       workModalAnimIndex = Math.max(0, anims.indexOf(start));
       updateAnimNav();
       suppressStageClickPause(player);
-      // 히어로 캐릭터와 같은 상호작용(톡/쓰다듬기/볼 당기기)
+      // 메인 캐릭터와 같은 상호작용(톡/쓰다듬기/볼 당기기)
       if (inter) {
         workModalInteraction = createModalInteraction(player, inter, modalStageEl, () => workModalAnimNames[workModalAnimIndex] || start);
         if (workModalInteraction && inter.hint && workModalIkHint) { workModalIkHint.textContent = inter.hint; workModalIkHint.style.display = ''; }
@@ -1250,6 +1537,11 @@ async function openWorkModal(i) {
       console.error('[Spine] 모달 로딩 실패:', msg);
     }
   });
+  // 추가 스파인(companions): 메인의 재생/정지·모션 전환을 그대로 따라갑니다.
+  if (proj.companions && proj.companions.length) {
+    workModalCompanions = createCompanionLayers(proj, modalStageEl, { preferred: startAnim || 'idle' });
+    workModalCompanions.syncWith(() => workModalPlayer);
+  }
 }
 
 let workModalDownloadTimer = null;
@@ -1383,12 +1675,12 @@ function suppressStageClickPause(player) {
 
 
 // ============================================================
-// ★ 요청 반영: 크게보기(모달)에서도 상단 히어로 캐릭터와 "똑같은" 상호작용
+// ★ 요청 반영: 크게보기(모달)에서도 상단 메인 캐릭터와 "똑같은" 상호작용
 //   - 정수리(hitBone) 톡: hit → hit_end → 원래 모션 + 별 이펙트
 //   - 정수리를 누른 채 움직이기: pet_idle 반복 + 하트 → 놓으면 pet_end → 원래 모션
 //   - 볼(dragBone) 잡기: 잡고 있는 동안 pull_idle 반복 → 놓으면 pull_end + 스프링으로 제자리 복귀
-//   히어로 쪽 코드는 전역 상태를 쓰기 때문에 건드리지 않고, 같은 규칙을 "플레이어 한 개 단위"로
-//   독립시켜서 새로 만든 컨트롤러입니다. (뼈 좌표 헬퍼와 상수는 히어로와 공용으로 씁니다.)
+//   메인 캐릭터 쪽 코드는 전역 상태를 쓰기 때문에 건드리지 않고, 같은 규칙을 "플레이어 한 개 단위"로
+//   독립시켜서 새로 만든 컨트롤러입니다. (뼈 좌표 헬퍼와 상수는 메인 캐릭터와 공용으로 씁니다.)
 //   놓은 뒤 돌아가는 모션은 "지금 화살표로 고른 모션"입니다.
 // ============================================================
 let workModalInteraction = null;
@@ -1413,7 +1705,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
   controlBones.forEach((name) => {
     const bone = skeleton.findBone(name);
     if (!bone) return;
-    const pose = heroBonePose(bone);
+    const pose = mainBonePose(bone);
     offsets.set(name, { x: 0, y: 0, vx: 0, vy: 0, baseX: pose.x, baseY: pose.y, dragging: false, active: false });
   });
 
@@ -1432,11 +1724,11 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       const rect = canvas.getBoundingClientRect();
       const px = clientX - rect.left;
       const py = canvas.clientHeight - (clientY - rect.top);   // worldToScreen의 y는 위아래가 뒤집혀 있어요
-      let best = null, bestDist = HERO_HIT_TEST_RADIUS;
+      let best = null, bestDist = MAIN_HIT_TEST_RADIUS;
       const p = new spine.Vector3(0, 0, 0);
       controlBones.forEach((name) => {
         try {
-          const w = heroBoneWorld(skeleton.findBone(name));
+          const w = mainBoneWorld(skeleton.findBone(name));
           if (!w) return;
           p.x = skeleton.x + w.x; p.y = skeleton.y + w.y; p.z = 0;
           renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
@@ -1508,7 +1800,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
   const anchor = (boneName) => {
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
     const renderer = player.sceneRenderer;
-    const w = heroBoneWorld(skeleton.findBone(boneName));
+    const w = mainBoneWorld(skeleton.findBone(boneName));
     if (!w || !renderer || !renderer.camera) return null;
     const p = new spine.Vector3(skeleton.x + w.x, skeleton.y + w.y, 0);
     renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
@@ -1522,7 +1814,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     const count = 1 + Math.floor(Math.random() * 2);
     for (let i = 0; i < count; i++) {
       const el = document.createElement('span');
-      el.className = 'hero-heart';
+      el.className = 'main-heart';
       el.textContent = '♥';
       el.style.left = (a.x + (Math.random() - 0.5) * 20) + 'px';
       el.style.top = a.y + 'px';
@@ -1536,12 +1828,12 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
   const spawnStars = (boneName) => {
     const a = anchor(boneName);
     if (!a) return;
-    const count = HERO_STAR_COUNT_MIN + Math.floor(Math.random() * (HERO_STAR_COUNT_MAX - HERO_STAR_COUNT_MIN + 1));
+    const count = MAIN_STAR_COUNT_MIN + Math.floor(Math.random() * (MAIN_STAR_COUNT_MAX - MAIN_STAR_COUNT_MIN + 1));
     for (let i = 0; i < count; i++) {
       const angle = (-90 + (Math.random() - 0.5) * 150) * Math.PI / 180;
-      const dist = HERO_STAR_DIST_MIN + Math.random() * (HERO_STAR_DIST_MAX - HERO_STAR_DIST_MIN);
+      const dist = MAIN_STAR_DIST_MIN + Math.random() * (MAIN_STAR_DIST_MAX - MAIN_STAR_DIST_MIN);
       const el = document.createElement('span');
-      el.className = 'hero-star';
+      el.className = 'main-star';
       el.textContent = '★';
       el.style.left = a.x + 'px';
       el.style.top = a.y + 'px';
@@ -1561,7 +1853,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       const b = skeleton.findBone(name);
       const o = offsets.get(name);
       if (!b || !o) return;
-      const bp = heroBonePose(b);
+      const bp = mainBonePose(b);
       const strayed = Math.abs(bp.x - o.baseX) > 0.01 || Math.abs(bp.y - o.baseY) > 0.01;
       if (o.dragging || strayed) {
         o.x = bp.x - o.baseX; o.y = bp.y - o.baseY;
@@ -1574,11 +1866,11 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     offsets.forEach((off, name) => {
       const bone = skeleton.findBone(name);
       if (!bone || off.dragging || !off.active) return;   // 드래그 중엔 라이브러리가, 쉬는 중엔 애니메이션이 담당
-      const ax = -HERO_SPRING_STIFFNESS * off.x - HERO_SPRING_DAMPING * off.vx;
-      const ay = -HERO_SPRING_STIFFNESS * off.y - HERO_SPRING_DAMPING * off.vy;
+      const ax = -MAIN_SPRING_STIFFNESS * off.x - MAIN_SPRING_DAMPING * off.vx;
+      const ay = -MAIN_SPRING_STIFFNESS * off.y - MAIN_SPRING_DAMPING * off.vy;
       off.vx += ax * dt; off.vy += ay * dt;
       off.x += off.vx * dt; off.y += off.vy * dt;
-      const pose = heroBonePose(bone);
+      const pose = mainBonePose(bone);
       if (Math.abs(off.x) < 0.05 && Math.abs(off.y) < 0.05 && Math.abs(off.vx) < 0.05 && Math.abs(off.vy) < 0.05) {
         off.x = 0; off.y = 0; off.vx = 0; off.vy = 0;
         pose.x = off.baseX; pose.y = off.baseY;           // 마지막 한 번만 정확히 원위치로
@@ -1659,12 +1951,12 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       return;
     }
 
-    if (moved < HERO_TAP_MOVE_THRESHOLD) {                 // 톡 클릭
+    if (moved < MAIN_TAP_MOVE_THRESHOLD) {                 // 톡 클릭
       const off = offsets.get(boneName);
       if (off) {
         off.dragging = false;
         const tb = skeleton.findBone(boneName);
-        if (tb) { const tp = heroBonePose(tb); tp.x = off.baseX; tp.y = off.baseY; }   // hit 키프레임을 덮어쓰지 않게 바로 원위치
+        if (tb) { const tp = mainBonePose(tb); tp.x = off.baseX; tp.y = off.baseY; }   // hit 키프레임을 덮어쓰지 않게 바로 원위치
         off.x = 0; off.y = 0; off.vx = 0; off.vy = 0; off.active = false;
       }
       if (isHitBone) { playHit(); spawnStars(boneName); }
@@ -1691,14 +1983,14 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       return;
     }
     if (press.boneName && press.boneName === cfg.hitBone) {
-      if (!press.petting && Math.hypot(p.x - press.x, p.y - press.y) >= HERO_TAP_MOVE_THRESHOLD) {
+      if (!press.petting && Math.hypot(p.x - press.x, p.y - press.y) >= MAIN_TAP_MOVE_THRESHOLD) {
         press.petting = true;                              // 정수리를 누른 채 움직이면 쓰다듬기
         startPet();
         spawnHeart(press.boneName);
         lastHeartAt = performance.now();
       } else if (press.petting) {
         const nowMs = performance.now();
-        if (nowMs - lastHeartAt > HERO_PET_HEART_INTERVAL_MS) { spawnHeart(press.boneName); lastHeartAt = nowMs; }
+        if (nowMs - lastHeartAt > MAIN_PET_HEART_INTERVAL_MS) { spawnHeart(press.boneName); lastHeartAt = nowMs; }
       }
     }
   };
@@ -1739,6 +2031,7 @@ function closeWorkModal() {
   workModalOverlay.classList.remove('open');
   if (workModalGuardCleanup) { workModalGuardCleanup(); workModalGuardCleanup = null; }
   if (workModalInteraction) { workModalInteraction.dispose(); workModalInteraction = null; }
+  disposeModalExtras();
   document.body.style.overflow = '';
   if (workModalPlayer) {
     if (typeof workModalPlayer.dispose === 'function') workModalPlayer.dispose();
@@ -1830,7 +2123,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 /* ============================================================
-   CUSTOMIZE: 히어로 섹션의 인터랙티브 캐릭터 (진짜 스파인 파일)
+   CUSTOMIZE: 메인 캐릭터 (히어로 섹션의 인터랙티브 스파인) (진짜 스파인 파일)
    1) jsonUrl / atlasUrl 을 실제 파일 경로로 바꾸세요.
    2) idleAnimation 에 기본으로 반복 재생할 애니메이션 이름을 넣으세요.
    3) dragBone 에 "잡아당기기" 전용 뼈 이름(볼 등)을 넣으세요.
@@ -1853,18 +2146,17 @@ document.addEventListener('keydown', (e) => {
       재생되는 전용 모션입니다. 잡으면 바로 시작되고 놓으면 원래 애니메이션
       (보통 idle)으로 되돌아갑니다.
 ============================================================ */
-const HERO_CHARACTER = {
-  jsonUrl: "assets/cgr/CGR.json",
-  atlasUrl: "assets/cgr/CGR.atlas",
+const MAIN_CHARACTER = {
+  jsonUrl: "assets/slime/slime.json",
+  atlasUrl: "assets/slime/slime.atlas",
   idleAnimation: "idle",
-  // 치기리 리그(CGR.json)에 이제 hit / hit_end / pet_idle / pet_end / pull_idle /
-  // pull_end 전용 애니메이션이 모두 들어있어서, 아래 이름들이 그대로 재생됩니다.
-  // (이름을 못 찾으면 자동 스쿼시 같은 대체 효과로 넘어갑니다.)
+  // slime 리그에 맞는 애니메이션 이름을 알면 아래에 넣으세요.
+  // (이름을 못 찾거나 null이면 자동 스쿼시 같은 대체 효과로 넘어갑니다.)
   hitAnimation: "hit",
   angryAnimation: "hit_end",
   releaseAnimation: "pull_end",
-  pullAnimation: "pull_idle", // 볼을 "잡고 있는 동안" 반복 재생할 전용 모션 (치기리 리그에 실제로 있음)
-  // 쓰다듬기: 정수리(hitBone)를 누른 채 10px 이상 움직이면 시작되고, 쓰다듬는 동안
+  pullAnimation: "pull_idle", // 잡고 있는 동안 반복 재생할 전용 모션
+  // 쓰다듬기: hitBone을 누른 채 10px 이상 움직이면 시작되고, 쓰다듬는 동안
   // petAnimation이 반복 재생됩니다. 손을 떼면 petEndAnimation을 한 번 재생한 뒤 idle로 돌아가요.
   petAnimation: "pet_idle",
   petEndAnimation: "pet_end",
@@ -1872,6 +2164,15 @@ const HERO_CHARACTER = {
   dragBone: "cheek",
   // 히트포인트(톡 클릭) 전용 뼈. 예: "atama" (정수리 뼈)
   hitBone: "atama",
+  // ★ 함께 보여줄 추가 캐릭터들 (스파인 파일 여러 개를 한 원 안에 겹쳐서 표시)
+  //   - 메인 캐릭터(slime)와 "같은 스파인 좌표계"로 그려진 파일이어야 위치가 그대로 맞습니다.
+  //   - viewport를 생략하면 메인 캐릭터와 같은 영역을 씁니다. (캐릭터별로 따로 주고 싶을 때만 넣으세요)
+  //   - layer: "front"(메인 앞) / "back"(메인 뒤). 생략하면 "front".
+  //   - 추가 캐릭터는 지금은 모션만 재생합니다. (톡/쓰다듬기/볼 당기기 상호작용은 메인 캐릭터만)
+  //   roha를 넣을 때는 아래 주석을 풀고 경로만 맞추면 됩니다:
+  companions: [
+    // { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", idleAnimation: "idle", layer: "front" },
+  ],
   // 원 안에 캐릭터를 얼마나 확대해서 보여줄지: 스켈레톤 좌표계 기준 뷰포트입니다.
   // [x, y, width, height] — (x,y)는 뷰포트 왼쪽 아래 모서리, width/height는 보이는 범위.
   // 지금 값은 "어깨 위(가슴 윗부분)부터 머리 위 여유 공간까지"를 기준으로 잡아둔 값이라,
@@ -1880,57 +2181,58 @@ const HERO_CHARACTER = {
 };
 // 위 두 값으로 실제 SpinePlayer에 넘길 controlBones 목록을 자동으로 만듭니다.
 // (dragBone과 hitBone이 다른 이름이면 자동으로 빨간 점이 2개가 됩니다)
-HERO_CHARACTER.controlBones = Array.from(new Set([HERO_CHARACTER.dragBone, HERO_CHARACTER.hitBone].filter(Boolean)));
+MAIN_CHARACTER.controlBones = Array.from(new Set([MAIN_CHARACTER.dragBone, MAIN_CHARACTER.hitBone].filter(Boolean)));
 
 // 클릭(톡)과 드래그(잡아당기기)를 구분하는 기준 거리(px). 이보다 적게 움직이면 클릭으로 처리합니다.
-const HERO_TAP_MOVE_THRESHOLD = 10;
+const MAIN_TAP_MOVE_THRESHOLD = 10;
 
 // ---------- 스프링/스쿼시 물리 효과 상수 ----------
 // 볼(드래그) 스프링: 놓는 순간부터 이 강성(k)/감쇠(damping)로 0을 향해 튕겨 돌아옵니다.
 // (요청 반영: 되돌아올 때 "띠용" 하고 튕기는 텐션감이 너무 강했어서, 강성은 낮추고
 //  감쇠는 올려서 더 부드럽게/느슨하게 돌아오도록 낮췄습니다.)
-const HERO_SPRING_STIFFNESS = 620; // 원래 900 → 620으로 낮춰 당겨지는 힘 자체를 약하게
-const HERO_SPRING_DAMPING = 18;    // 원래 12 → 18로 올려 오버슈트(튕김)를 줄여 텐션감을 약하게
+const MAIN_SPRING_STIFFNESS = 620; // 원래 900 → 620으로 낮춰 당겨지는 힘 자체를 약하게
+const MAIN_SPRING_DAMPING = 18;    // 원래 12 → 18로 올려 오버슈트(튕김)를 줄여 텐션감을 약하게
 // 정수리(히트) 콩콩 스쿼시: 눌리는 정도와 지속 시간
 // (요청 반영: 머리 맞는 반응이 약해 보여서 눌리는 폭과 지속시간을 살짝 키웠습니다.)
-const HERO_HIT_SQUASH_AMOUNT = 0.32; // 원래 0.22 → 0.32로 키워 더 세게 맞는 느낌
-const HERO_HIT_DURATION_MS = 520;    // 원래 480 → 520으로 살짝 늘려 임팩트가 더 잘 읽히게
+const MAIN_HIT_SQUASH_AMOUNT = 0.32; // 원래 0.22 → 0.32로 키워 더 세게 맞는 느낌
+const MAIN_HIT_DURATION_MS = 520;    // 원래 480 → 520으로 살짝 늘려 임팩트가 더 잘 읽히게
 // 쓰다듬는 동안 하트가 나오는 최소 간격(ms) — 포인터 이동 이벤트마다 나오면 너무 정신없어서 조절합니다.
-const HERO_PET_HEART_INTERVAL_MS = 350;
+const MAIN_PET_HEART_INTERVAL_MS = 350;
 // 톡 칠 때 터지는 별(갤러리와 동일): 5~8개가 55~150px까지 튀어 나갑니다.
-const HERO_STAR_COUNT_MIN = 5;
-const HERO_STAR_COUNT_MAX = 8;
-const HERO_STAR_DIST_MIN = 55;
-const HERO_STAR_DIST_MAX = 150;
+const MAIN_STAR_COUNT_MIN = 5;
+const MAIN_STAR_COUNT_MAX = 8;
+const MAIN_STAR_DIST_MIN = 55;
+const MAIN_STAR_DIST_MAX = 150;
 
 // ---------- 임시 진단 로그 ----------
-// 문제가 해결되면 HERO_DEBUG를 false로 바꾸거나 이 블록을 지워도 됩니다.
-const HERO_DEBUG = true;
-function heroLog(...args) { if (HERO_DEBUG) console.log('[Hero]', ...args); }
+// 문제가 해결되면 MAIN_DEBUG를 false로 바꾸거나 이 블록을 지워도 됩니다.
+const MAIN_DEBUG = false;
+function mainLog(...args) { if (MAIN_DEBUG) console.log('[Main]', ...args); }
 
-let heroSpinePlayer = null;
-let heroIdleAnimation = HERO_CHARACTER.idleAnimation;
-let heroAnimationNames = [];
-let heroPressState = null; // { x, y, boneName, petting } — 실제로 어떤 뼈를 누르기 시작했는지 상태 (petting: 쓰다듬기로 넘어갔는지)
-let heroPetHold = null;    // { backTo } — 쓰다듬는 동안 재생 중인 pet 모션의 정리 정보
-let heroLastPetHeartAt = 0; // 마지막으로 하트를 만든 시각(performance.now) — 하트 간격 조절용
-const heroOffsets = new Map();    // boneName -> {x,y,vx,vy,baseX,baseY,dragging} (스프링)
-const heroPatEffects = new Map(); // boneName -> {start,baseRotation,baseScaleX,baseScaleY,baseX,baseY} (스쿼시)
+let mainSpinePlayer = null;
+const mainCompanionPlayers = [];   // MAIN_CHARACTER.companions 로 추가된 캐릭터들의 SpinePlayer
+let mainIdleAnimation = MAIN_CHARACTER.idleAnimation;
+let mainAnimationNames = [];
+let mainPressState = null; // { x, y, boneName, petting } — 실제로 어떤 뼈를 누르기 시작했는지 상태 (petting: 쓰다듬기로 넘어갔는지)
+let mainPetHold = null;    // { backTo } — 쓰다듬는 동안 재생 중인 pet 모션의 정리 정보
+let mainLastPetHeartAt = 0; // 마지막으로 하트를 만든 시각(performance.now) — 하트 간격 조절용
+const mainOffsets = new Map();    // boneName -> {x,y,vx,vy,baseX,baseY,dragging} (스프링)
+const mainPatEffects = new Map(); // boneName -> {start,baseRotation,baseScaleX,baseScaleY,baseX,baseY} (스쿼시)
 
-async function initHeroSpine() {
+async function initMainSpine() {
   if (!window.spine) {
-    console.error('[Spine] spine-player.js 가 로드되지 않아 히어로 캐릭터를 표시할 수 없습니다.');
+    console.error('[Spine] spine-player.js 가 로드되지 않아 메인 캐릭터를 표시할 수 없습니다.');
     return;
   }
-  const startAnim = await pickStartAnimation(HERO_CHARACTER.jsonUrl, HERO_CHARACTER.idleAnimation);
-  const vp = HERO_CHARACTER.viewport;
-  heroSpinePlayer = new spine.SpinePlayer('hero-spine-player', {
-    skeleton: HERO_CHARACTER.jsonUrl,
-    atlas: HERO_CHARACTER.atlasUrl,
+  const startAnim = await pickStartAnimation(MAIN_CHARACTER.jsonUrl, MAIN_CHARACTER.idleAnimation);
+  const vp = MAIN_CHARACTER.viewport;
+  mainSpinePlayer = new spine.SpinePlayer('main-spine-player', {
+    skeleton: MAIN_CHARACTER.jsonUrl,
+    atlas: MAIN_CHARACTER.atlasUrl,
     animation: startAnim || undefined, // 미리 알아낸 이름으로 바로 재생 시작
     showControls: false,
-    controlBones: HERO_CHARACTER.controlBones || [],
-    // 원 안에서 어깨~머리 정도만 보이도록 확대하는 뷰포트. HERO_CHARACTER.viewport가
+    controlBones: MAIN_CHARACTER.controlBones || [],
+    // 원 안에서 어깨~머리 정도만 보이도록 확대하는 뷰포트. MAIN_CHARACTER.viewport가
     // 없으면 기본값(전체 애니메이션이 다 보이도록 자동 계산)으로 동작합니다.
     viewport: vp ? { x: vp.x, y: vp.y, width: vp.width, height: vp.height, padLeft: '4%', padRight: '4%', padTop: '10%', padBottom: '2%' } : undefined,
     alpha: true,
@@ -1938,28 +2240,78 @@ async function initHeroSpine() {
     premultipliedAlpha: true,
     success: function (player) {
       const anims = player.skeleton.data.animations.map(a => a.name);
-      heroAnimationNames = anims;
-      const start = startAnim || (anims.includes(HERO_CHARACTER.idleAnimation) ? HERO_CHARACTER.idleAnimation : anims[0]);
-      heroIdleAnimation = start;
+      mainAnimationNames = anims;
+      const start = startAnim || (anims.includes(MAIN_CHARACTER.idleAnimation) ? MAIN_CHARACTER.idleAnimation : anims[0]);
+      mainIdleAnimation = start;
       forcePlay(player, start);
       // 컨트롤 뼈들의 "원래 자리"를 지금(셋업 포즈) 미리 스냅샷해둡니다. 드래그 도중이
       // 아니라 로딩 시점에 한 번만 캡처해두면, 어떤 뼈를 누르든(볼이든 정수리든) 항상
       // 정확한 원위치로 되돌릴 수 있습니다.
-      HERO_CHARACTER.controlBones.forEach((boneName) => {
+      MAIN_CHARACTER.controlBones.forEach((boneName) => {
         const bone = player.skeleton.findBone(boneName);
-        if (bone) { const pose = heroBonePose(bone); heroOffsets.set(boneName, { x: 0, y: 0, vx: 0, vy: 0, baseX: pose.x, baseY: pose.y, dragging: false, active: false }); }
+        if (bone) { const pose = mainBonePose(bone); mainOffsets.set(boneName, { x: 0, y: 0, vx: 0, vy: 0, baseX: pose.x, baseY: pose.y, dragging: false, active: false }); }
       });
       // 볼(잡아당기기)과 정수리(히트포인트)를 서로 다른 점으로 구분해서 처리합니다.
-      setupHeroHitPoint(player);
+      setupMainHitPoint(player);
       // 스프링/스쿼시 물리를 매 프레임 계산합니다.
-      startHeroPhysicsLoop(player);
+      startMainPhysicsLoop(player);
     },
     error: function (player, msg) {
-      console.error('[Spine] 히어로 캐릭터 로딩 실패:', msg);
+      console.error('[Spine] 메인 캐릭터 로딩 실패:', msg);
     }
   });
 }
-initHeroSpine();
+initMainSpine();
+
+// 추가 캐릭터(companions)를 같은 원 안에 겹쳐서 로딩합니다. (메인과 같은 뷰포트라 위치가 그대로 맞음)
+async function initMainCompanions() {
+  const list = MAIN_CHARACTER.companions || [];
+  const stage = document.getElementById('main-spine-stage');
+  if (!stage || !window.spine) return;
+  for (let k = 0; k < list.length; k++) {
+    const c = list[k];
+    if (!c || !c.jsonUrl || !c.atlasUrl) continue;
+    const vp = c.viewport || MAIN_CHARACTER.viewport;
+    const startAnim = await pickStartAnimation(c.jsonUrl, c.idleAnimation || 'idle');
+    const el = document.createElement('div');
+    el.className = 'main-spine-player main-spine-companion ' + (c.layer === 'back' ? 'is-back' : 'is-front');
+    el.id = 'main-companion-' + k;
+    stage.insertBefore(el, document.getElementById('main-effect-layer'));
+    new spine.SpinePlayer(el, {
+      skeleton: c.jsonUrl,
+      atlas: c.atlasUrl,
+      animation: startAnim || undefined,
+      showControls: false,
+      interactive: false,
+      viewport: vp ? { x: vp.x, y: vp.y, width: vp.width, height: vp.height, padLeft: '4%', padRight: '4%', padTop: '10%', padBottom: '2%' } : undefined,
+      alpha: true,
+      backgroundColor: '#00000000',
+      premultipliedAlpha: true,
+      success: function (player) {
+        const anims = player.skeleton.data.animations.map(a => a.name);
+        const start = startAnim || (anims.includes(c.idleAnimation || 'idle') ? (c.idleAnimation || 'idle') : anims[0]);
+        forcePlay(player, start);
+        mainCompanionPlayers.push(player);
+        // 화면 밖이거나 모달이 열려 있는 동안 늦게 로딩된 경우에는 바로 멈춥니다.
+        requestAnimationFrame(() => requestAnimationFrame(() => { if (!mainOnscreen || cardsSuspended) { try { player.pause(); } catch (err) { /* noop */ } } }));
+      },
+      error: function (player, msg) {
+        console.error('[Spine] 추가 캐릭터 로딩 실패:', c.jsonUrl, msg);
+      }
+    });
+  }
+}
+initMainCompanions();
+
+// 메인 캐릭터가 화면 밖으로 스크롤되면 일시정지, 돌아오면 재생 (모달이 열려 있을 땐 계속 멈춤)
+(function () {
+  const stage = document.getElementById('main-spine-stage');
+  if (!stage || !('IntersectionObserver' in window)) return;
+  new IntersectionObserver((entries) => {
+    mainOnscreen = entries[entries.length - 1].isIntersecting;
+    setMainRunning(mainOnscreen && !cardsSuspended);
+  }, { rootMargin: '80px 0px' }).observe(stage);
+})();
 
 // ★ 버그 원인이었던 지점: 예전엔 player.selectedBones라는 SpinePlayer 내부 비공개
 //   필드를 읽어서 "어떤 컨트롤 뼈를 눌렀는지" 판정했습니다. 이 필드는 공식
@@ -1970,7 +2322,7 @@ initHeroSpine();
 //   생깁니다. 그래서 이제는 SpinePlayer 공식 예제에서도 쓰는 공개 API인
 //   sceneRenderer.camera.worldToScreen()으로 클릭 좌표와 각 컨트롤 뼈의 화면
 //   좌표 사이 거리를 직접 계산해서 판정합니다.
-const HERO_HIT_TEST_RADIUS = 28; // px — 라이브러리가 그리는 컨트롤 포인트 원(반지름 20px)보다 살짝 넉넉하게
+const MAIN_HIT_TEST_RADIUS = 28; // px — 라이브러리가 그리는 컨트롤 포인트 원(반지름 20px)보다 살짝 넉넉하게
 
 // ★ 근본 원인: 이 Spine 런타임(4.3)에서는 뼈의 "로컬 pose" (x, y, rotation,
 //   scaleX, scaleY, shearX, shearY — 애니메이션이 매 프레임 갱신하는 값)가 더 이상
@@ -1979,7 +2331,7 @@ const HERO_HIT_TEST_RADIUS = 28; // px — 라이브러리가 그리는 컨트�
 //   bone에도 없고 bone.appliedPose 에 있습니다. 지금까지 코드 전체가 bone.x /
 //   bone.y / bone.worldX / bone.worldY를 직접 읽고 썼는데, 이 런타임에서는 전부
 //   undefined라서:
-//     - heroOffsets의 baseX/baseY가 처음부터 undefined로 저장됨
+//     - mainOffsets의 baseX/baseY가 처음부터 undefined로 저장됨
 //     - releaseAllDraggedBones의 boneX/boneY도 undefined → NaN 연산
 //     - closestControlBoneName의 worldToScreen 입력도 NaN → 거리 비교(dist < bestDist)가
 //       NaN과의 비교라서 항상 false → bestName이 영원히 null
@@ -1988,10 +2340,10 @@ const HERO_HIT_TEST_RADIUS = 28; // px — 라이브러리가 그리는 컨트�
 //   즉 "볼 스냅백 안 됨"과 "머리 반응 없음" 두 증상 모두 이 한 가지 원인에서 나온
 //   것입니다. 아래 두 헬퍼로 구버전(값이 bone에 직접 있는 런타임)과 신버전(4.3,
 //   pose/appliedPose로 분리된 런타임) 모두를 지원합니다.
-function heroBonePose(bone) {
+function mainBonePose(bone) {
   return (bone && bone.pose) ? bone.pose : bone;
 }
-function heroBoneWorld(bone) {
+function mainBoneWorld(bone) {
   if (!bone) return null;
   const src = (bone.appliedPose && Number.isFinite(bone.appliedPose.worldX)) ? bone.appliedPose : bone;
   if (!Number.isFinite(src.worldX) || !Number.isFinite(src.worldY)) return null;
@@ -2000,22 +2352,22 @@ function heroBoneWorld(bone) {
 // a/b/c/d(월드 2x2 회전+스케일 행렬)도 worldX/worldY와 마찬가지로 이 런타임에서는
 // bone이 아니라 bone.appliedPose에 있습니다. 머리 스쿼시가 부모의 회전을 반영해
 // "화면 기준"으로 납작해지려면 이 값이 반드시 필요합니다.
-function heroBoneWorldMatrix(bone) {
+function mainBoneWorldMatrix(bone) {
   if (!bone) return null;
   const src = (bone.appliedPose && Number.isFinite(bone.appliedPose.a)) ? bone.appliedPose : bone;
   if (!Number.isFinite(src.a) || !Number.isFinite(src.b) || !Number.isFinite(src.c) || !Number.isFinite(src.d)) return null;
   return { a: src.a, b: src.b, c: src.c, d: src.d };
 }
 
-function heroClosestControlBoneName(player, clientX, clientY) {
+function mainClosestControlBoneName(player, clientX, clientY) {
   try {
     const canvas = player && player.canvas;
     const skeleton = player && player.skeleton;
     const renderer = player && player.sceneRenderer;
-    const bones = HERO_CHARACTER.controlBones || [];
+    const bones = MAIN_CHARACTER.controlBones || [];
     if (!canvas || !skeleton || !renderer || !renderer.camera
       || typeof renderer.camera.worldToScreen !== 'function' || !bones.length) {
-      heroLog('closestControlBoneName: 필요한 객체가 없어서 판정 불가', {
+      mainLog('closestControlBoneName: 필요한 객체가 없어서 판정 불가', {
         hasCanvas: !!canvas, hasSkeleton: !!skeleton, hasRenderer: !!renderer,
         hasCamera: !!(renderer && renderer.camera),
         hasWorldToScreen: !!(renderer && renderer.camera && typeof renderer.camera.worldToScreen === 'function'),
@@ -2031,7 +2383,7 @@ function heroClosestControlBoneName(player, clientX, clientY) {
     const px = clientX - rect.left;
     const py = canvas.clientHeight - (clientY - rect.top);
 
-    let bestName = null, bestDist = HERO_HIT_TEST_RADIUS;
+    let bestName = null, bestDist = MAIN_HIT_TEST_RADIUS;
     const results = [];
     // ★ 버그였던 지점: worldToScreen()은 내부적으로 좌표 객체에 spine.Vector3의
     //   project() 메서드를 호출합니다. 그냥 { x, y, z } 평범한 객체를 넘기면
@@ -2044,7 +2396,7 @@ function heroClosestControlBoneName(player, clientX, clientY) {
       const bone = skeleton.findBone(name);
       if (!bone) { results.push({ name, found: false }); return; }
       try {
-        const world = heroBoneWorld(bone);
+        const world = mainBoneWorld(bone);
         if (!world) { results.push({ name, error: 'no world position (bone.appliedPose missing)' }); return; }
         p.x = skeleton.x + world.x; p.y = skeleton.y + world.y; p.z = 0;
         renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
@@ -2056,21 +2408,21 @@ function heroClosestControlBoneName(player, clientX, clientY) {
         results.push({ name, error: String(perBoneErr) });
       }
     });
-    heroLog('closestControlBoneName 계산', { click: { px: Math.round(px), py: Math.round(py) }, results, bestName });
+    mainLog('closestControlBoneName 계산', { click: { px: Math.round(px), py: Math.round(py) }, results, bestName });
     return bestName;
   } catch (err) {
-    heroLog('closestControlBoneName 예외 발생 → null 반환', err);
+    mainLog('closestControlBoneName 예외 발생 → null 반환', err);
     return null;
   }
 }
 
 // 예전 방식(라이브러리 내부 비공개 필드)도 대비용으로 남겨둡니다 — 위 방식이 어떤
 // 이유로든 실패하면(예: 카메라 API 자체가 없는 아주 오래된 빌드) 이 값을 대신 씁니다.
-function heroLegacySelectedBoneName(player) {
+function mainLegacySelectedBoneName(player) {
   try {
-    const bones = HERO_CHARACTER.controlBones;
+    const bones = MAIN_CHARACTER.controlBones;
     const selected = player && player.selectedBones;
-    heroLog('legacySelectedBoneName: player.selectedBones =', selected);
+    mainLog('legacySelectedBoneName: player.selectedBones =', selected);
     if (!selected || !bones || !bones.length) return null;
     for (let i = 0; i < bones.length; i++) {
       if (selected[i]) return bones[i];
@@ -2079,9 +2431,9 @@ function heroLegacySelectedBoneName(player) {
   return null;
 }
 
-function getHeroPressedBoneName(player, clientX, clientY) {
-  const result = heroClosestControlBoneName(player, clientX, clientY) || heroLegacySelectedBoneName(player);
-  heroLog('getHeroPressedBoneName 최종 결과:', result);
+function getMainPressedBoneName(player, clientX, clientY) {
+  const result = mainClosestControlBoneName(player, clientX, clientY) || mainLegacySelectedBoneName(player);
+  mainLog('getMainPressedBoneName 최종 결과:', result);
   return result;
 }
 
@@ -2093,15 +2445,15 @@ function getEventPoint(e) {
   return { x: e.clientX, y: e.clientY };
 }
 
-// ★ 요청 반영: .hero-spine-player의 포인터 히트 영역은 (드래그가 중간에 끊기지
+// ★ 요청 반영: .main-spine-player의 포인터 히트 영역은 (드래그가 중간에 끊기지
 //   않도록) 여전히 원이 아니라 사각형 전체입니다. 그런데 그 사각형은 눈에 보이는
 //   원보다 네 모서리만큼 더 넓어서, 마우스가 "눈에 보이는 원" 밖으로 나가도 여전히
 //   사각형 안에 있으면 브라우저 입장에선 계속 캔버스 위에 있는 것으로 취급됩니다.
 //   그래서 원 밖으로 나가도 mouseup 전까진 계속 "누르고 있는" 것으로 인식되던
-//   문제가 있었습니다. 이 함수는 실제로 보이는 원(#hero-spine-stage) 안에
+//   문제가 있었습니다. 이 함수는 실제로 보이는 원(#main-spine-stage) 안에
 //   좌표가 있는지를 계산해서, 원 밖으로 나가는 순간을 감지할 수 있게 해줍니다.
-function heroPointInCircle(clientX, clientY) {
-  const stageEl = document.getElementById('hero-spine-stage');
+function mainPointInCircle(clientX, clientY) {
+  const stageEl = document.getElementById('main-spine-stage');
   if (!stageEl) return true;
   const rect = stageEl.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
@@ -2116,12 +2468,12 @@ function heroPointInCircle(clientX, clientY) {
 // - 안전장치: 역할 판정과 무관하게, 놓는 순간 실제로 눌렸던 뼈가 제자리에서
 //   벗어나 있으면 항상 스프링 되돌림 대상으로 등록합니다. 그래서 어느 점이든
 //   "당겨진 채로 안 돌아오는" 일이 생기지 않습니다.
-function setupHeroHitPoint(player) {
+function setupMainHitPoint(player) {
   const canvas = player.canvas;
-  if (!canvas || !HERO_CHARACTER.controlBones || !HERO_CHARACTER.controlBones.length) return;
+  if (!canvas || !MAIN_CHARACTER.controlBones || !MAIN_CHARACTER.controlBones.length) return;
 
   // ★ 버그였던 지점(재발): onPressMove가 원 밖으로 나간 걸 감지해서 onPressEnd를
-  //   불러도, 그건 "우리 쪽" 상태(heroOffsets의 dragging 플래그, 스프링 등록)만
+  //   불러도, 그건 "우리 쪽" 상태(mainOffsets의 dragging 플래그, 스프링 등록)만
   //   정리할 뿐입니다. SpinePlayer 라이브러리 자신도 내부적으로 "지금 이 컨트롤
   //   뼈를 마우스가 누르고 있다"는 상태를 따로 갖고 있는데, 그건 실제 mouseup/
   //   touchend 이벤트가 라이브러리의 리스너에 도달해야만 풀립니다. 우리가
@@ -2156,91 +2508,91 @@ function setupHeroHitPoint(player) {
         window.dispatchEvent(new MouseEvent('mouseup', mouseInit));
       }
     } catch (err) {
-      heroLog('forceReleaseLibraryDrag: 합성 이벤트 실패', err);
+      mainLog('forceReleaseLibraryDrag: 합성 이벤트 실패', err);
     }
   };
 
   const onPressStart = (e) => {
     const p = getEventPoint(e);
-    const boneName = getHeroPressedBoneName(player, p.x, p.y);
-    heroPressState = { x: p.x, y: p.y, boneName, petting: false };
-    heroLog('onPressStart', { boneName, point: p });
+    const boneName = getMainPressedBoneName(player, p.x, p.y);
+    mainPressState = { x: p.x, y: p.y, boneName, petting: false };
+    mainLog('onPressStart', { boneName, point: p });
     if (!boneName) return;
 
     // 지금 잡은 뼈를 "드래그 중" 상태로 표시해서, 물리 루프가 이 뼈의 위치를
     // 건드리지 않고 SpinePlayer 기본 드래그 기능에 맡기도록 합니다.
-    const off = heroOffsets.get(boneName);
+    const off = mainOffsets.get(boneName);
     if (off) off.dragging = true;
-    heroLog('onPressStart: dragging 설정', { boneName, hasOffsetEntry: !!off });
+    mainLog('onPressStart: dragging 설정', { boneName, hasOffsetEntry: !!off });
 
     // 볼(dragBone)을 잡는 순간, 잡고 있는 동안 반복 재생되는 전용 pull 모션을 시작합니다.
-    if (boneName === HERO_CHARACTER.dragBone) startHeroPullHold(player);
+    if (boneName === MAIN_CHARACTER.dragBone) startMainPullHold(player);
   };
 
-  // ★ 진짜 안전장치: getHeroPressedBoneName()이 어떤 이유로든(SpinePlayer 내부
+  // ★ 진짜 안전장치: getMainPressedBoneName()이 어떤 이유로든(SpinePlayer 내부
   //   selectedBones 상태가 타이밍상 아직 안 갱신됐거나, 라이브러리 버전 차이 등)
   //   boneName을 못 알아내는 경우에도, "지금 원위치에서 벗어나 있는 컨트롤 뼈"를
   //   전부 훑어서 무조건 스프링 되돌림 대상으로 등록합니다. 이게 없으면 boneName
   //   판별에 실패한 순간 그 뼈는 영영 스프링 계산에서 제외되어 "당긴 채로 안
   //   돌아오는" 상태로 남아버립니다.
   const releaseAllDraggedBones = () => {
-    (HERO_CHARACTER.controlBones || []).forEach((name) => {
+    (MAIN_CHARACTER.controlBones || []).forEach((name) => {
       const b = player.skeleton.findBone(name);
-      const o = heroOffsets.get(name);
-      if (!b || !o) { heroLog('releaseAllDraggedBones: 뼈/오프셋 항목 없음', { name, hasBone: !!b, hasOffset: !!o }); return; }
-      const bp = heroBonePose(b);
+      const o = mainOffsets.get(name);
+      if (!b || !o) { mainLog('releaseAllDraggedBones: 뼈/오프셋 항목 없음', { name, hasBone: !!b, hasOffset: !!o }); return; }
+      const bp = mainBonePose(b);
       const strayed = Math.abs(bp.x - o.baseX) > 0.01 || Math.abs(bp.y - o.baseY) > 0.01;
-      heroLog('releaseAllDraggedBones 점검', { name, boneX: bp.x, boneY: bp.y, baseX: o.baseX, baseY: o.baseY, strayed, wasDragging: o.dragging });
+      mainLog('releaseAllDraggedBones 점검', { name, boneX: bp.x, boneY: bp.y, baseX: o.baseX, baseY: o.baseY, strayed, wasDragging: o.dragging });
       if (o.dragging || strayed) {
         o.x = bp.x - o.baseX;
         o.y = bp.y - o.baseY;
         o.vx = 0; o.vy = 0;
         o.dragging = false;
         o.active = true;
-        heroLog('releaseAllDraggedBones: 스프링 등록함', { name, offX: o.x, offY: o.y });
+        mainLog('releaseAllDraggedBones: 스프링 등록함', { name, offX: o.x, offY: o.y });
       }
     });
   };
 
   const onPressEnd = (e) => {
-    const pressState = heroPressState;
-    heroPressState = null;
+    const pressState = mainPressState;
+    mainPressState = null;
 
     if (pressState && pressState.boneName) {
       const { x, y, boneName } = pressState;
       const p = getEventPoint(e);
       const moved = Math.hypot(p.x - x, p.y - y);
-      const isDragBone = boneName === HERO_CHARACTER.dragBone;
-      const isHitBone = boneName === HERO_CHARACTER.hitBone;
-      heroLog('onPressEnd', { boneName, moved, isDragBone, isHitBone });
+      const isDragBone = boneName === MAIN_CHARACTER.dragBone;
+      const isHitBone = boneName === MAIN_CHARACTER.hitBone;
+      mainLog('onPressEnd', { boneName, moved, isDragBone, isHitBone });
 
-      if (isDragBone) stopHeroPullHold(player); // 잡고 있던 pull 모션은 무조건 정리합니다.
+      if (isDragBone) stopMainPullHold(player); // 잡고 있던 pull 모션은 무조건 정리합니다.
 
       // 쓰다듬기 중에 손을 뗀 경우: pet_end → idle로 마무리하고, 톡 클릭(hit)은 재생하지 않습니다.
       // (쓰다듬다가 시작점 근처로 돌아와서 놓아도 쓰다듬기로 처리되도록 moved가 아니라
       //  petting 플래그로 판단합니다.)
       if (pressState.petting) {
-        stopHeroPetHold(player);
-        playHeroReleaseReaction(player, boneName, { isDragBone: false });
+        stopMainPetHold(player);
+        playMainReleaseReaction(player, boneName, { isDragBone: false });
         releaseAllDraggedBones();
         return;
       }
 
-      if (moved < HERO_TAP_MOVE_THRESHOLD) {
+      if (moved < MAIN_TAP_MOVE_THRESHOLD) {
         // 거의 움직이지 않고 뗀 경우: 톡 클릭으로 처리합니다.
-        const off = heroOffsets.get(boneName);
+        const off = mainOffsets.get(boneName);
         if (off) {
           off.dragging = false; // 스프링 대상이 아니므로 그냥 손을 뗍니다.
           // 라이브러리가 누르는 순간 살짝 끌어당긴 위치를 스프링 없이 바로 원위치로 돌려서,
           // hit 애니메이션의 atama 키프레임을 덮어쓰지 않게 합니다.
           const tapBone = player.skeleton.findBone(boneName);
-          if (tapBone) { const tp = heroBonePose(tapBone); tp.x = off.baseX; tp.y = off.baseY; }
+          if (tapBone) { const tp = mainBonePose(tapBone); tp.x = off.baseX; tp.y = off.baseY; }
           off.x = 0; off.y = 0; off.vx = 0; off.vy = 0; off.active = false;
         }
         if (isHitBone) {
-          heroLog('onPressEnd: 히트 리액션 재생', boneName);
-          playHeroHitReaction(player, boneName);
-          spawnHeroStarBurst(player, boneName); // 갤러리와 같은 별 이펙트
+          mainLog('onPressEnd: 히트 리액션 재생', boneName);
+          playMainHitReaction(player, boneName);
+          spawnMainStarBurst(player, boneName); // 갤러리와 같은 별 이펙트
         }
         releaseAllDraggedBones();
         return;
@@ -2249,16 +2601,16 @@ function setupHeroHitPoint(player) {
       // 일정 거리 이상 끌고 놓은 경우: 눌렸던 뼈가 무엇이든(볼이든 정수리든) 항상
       // 원래 위치로 스프링 되돌림을 겁니다. 그래서 정수리를 세게 끌고 놓아도
       // 그 자리에 영영 붙어있지 않습니다.
-      playHeroReleaseReaction(player, boneName, { isDragBone });
+      playMainReleaseReaction(player, boneName, { isDragBone });
       releaseAllDraggedBones();
       return;
     }
 
-    heroLog('onPressEnd: pressState 또는 boneName 없음', pressState);
+    mainLog('onPressEnd: pressState 또는 boneName 없음', pressState);
     // boneName을 못 알아낸 경우: 그래도 pull 모션이 재생 중이었다면 정리하고,
     // 밀려나 있는 뼈가 있으면 무조건 스프링으로 되돌립니다.
-    if (heroPullHold) stopHeroPullHold(player);
-    if (heroPetHold) stopHeroPetHold(player);
+    if (mainPullHold) stopMainPullHold(player);
+    if (mainPetHold) stopMainPetHold(player);
     releaseAllDraggedBones();
   };
 
@@ -2267,10 +2619,10 @@ function setupHeroHitPoint(player) {
   //   호출해 "놓은 것"으로 처리합니다. 이전에는 사각형 히트 영역 때문에 원 밖으로
   //   나가도 실제 마우스 버튼을 뗄 때까지 계속 눌려있는 것으로 인식됐습니다.
   const onPressMove = (e) => {
-    if (!heroPressState) return;
+    if (!mainPressState) return;
     const p = getEventPoint(e);
-    if (!heroPointInCircle(p.x, p.y)) {
-      heroLog('onPressMove: 원 밖으로 나가서 자동으로 놓은 것으로 처리', p);
+    if (!mainPointInCircle(p.x, p.y)) {
+      mainLog('onPressMove: 원 밖으로 나가서 자동으로 놓은 것으로 처리', p);
       // 우리 상태 정리(onPressEnd) 전에, 라이브러리 자신의 드래그 상태부터 실제로
       // 끊어줘야 다시 원 안으로 들어왔을 때 커서를 따라오지 않습니다.
       forceReleaseLibraryDrag(e);
@@ -2281,18 +2633,18 @@ function setupHeroHitPoint(player) {
     // 정수리(hitBone)를 누른 채로 일정 거리 이상 움직이면 "톡"이 아니라 쓰다듬기로 전환합니다.
     // 참고 사이트(볼루록 갤러리)와 같은 방식: 전환 순간 pet 모션 반복 재생을 시작하고,
     // 쓰다듬는 동안 하트가 일정 간격으로 떠오릅니다.
-    const st = heroPressState;
-    if (st.boneName && st.boneName === HERO_CHARACTER.hitBone) {
-      if (!st.petting && Math.hypot(p.x - st.x, p.y - st.y) >= HERO_TAP_MOVE_THRESHOLD) {
+    const st = mainPressState;
+    if (st.boneName && st.boneName === MAIN_CHARACTER.hitBone) {
+      if (!st.petting && Math.hypot(p.x - st.x, p.y - st.y) >= MAIN_TAP_MOVE_THRESHOLD) {
         st.petting = true;
-        startHeroPetHold(player);
-        spawnHeroHeart(player, st.boneName);
-        heroLastPetHeartAt = performance.now();
+        startMainPetHold(player);
+        spawnMainHeart(player, st.boneName);
+        mainLastPetHeartAt = performance.now();
       } else if (st.petting) {
         const nowMs = performance.now();
-        if (nowMs - heroLastPetHeartAt > HERO_PET_HEART_INTERVAL_MS) {
-          spawnHeroHeart(player, st.boneName);
-          heroLastPetHeartAt = nowMs;
+        if (nowMs - mainLastPetHeartAt > MAIN_PET_HEART_INTERVAL_MS) {
+          spawnMainHeart(player, st.boneName);
+          mainLastPetHeartAt = nowMs;
         }
       }
     }
@@ -2310,16 +2662,16 @@ function setupHeroHitPoint(player) {
   // 드래그 도중 다른 창으로 포커스가 넘어가는 경우(알트탭 등)에도 뼈가 영영
   // 붙어있지 않도록 강제로 정리합니다.
   window.addEventListener('blur', () => {
-    heroPressState = null;
-    if (heroPullHold) stopHeroPullHold(player);
-    if (heroPetHold) stopHeroPetHold(player);
+    mainPressState = null;
+    if (mainPullHold) stopMainPullHold(player);
+    if (mainPetHold) stopMainPetHold(player);
     releaseAllDraggedBones();
   });
 }
 
 // 여러 Spine 런타임 버전에서 AnimationState의 "현재 트랙" 조회 메서드 이름이
 // getCurrent / getTrack로 갈리는 경우가 있어, 둘 다 지원해둡니다.
-function heroGetCurrentTrack(state) {
+function mainGetCurrentTrack(state) {
   if (!state) return null;
   if (typeof state.getCurrent === 'function') return state.getCurrent(0);
   if (typeof state.getTrack === 'function') return state.getTrack(0);
@@ -2328,82 +2680,82 @@ function heroGetCurrentTrack(state) {
 
 // 볼을 "잡는 순간" 바로 시작해서, 잡고 있는 동안 계속 반복 재생되는 전용 pull 모션입니다.
 // (releaseAnimation과 달리 "놓은 후 한 번"이 아니라 "잡고 있는 내내" 재생됩니다.)
-let heroPullHold = null; // { backTo, wasLoop } — 놓았을 때 되돌아갈 애니메이션 스냅샷
-function startHeroPullHold(player) {
-  const animName = HERO_CHARACTER.pullAnimation;
-  if (!animName || !heroAnimationNames.includes(animName)) return; // 전용 모션이 없으면 스프링만으로 충분합니다
-  if (heroPullHold) return; // 이미 재생 중
+let mainPullHold = null; // { backTo, wasLoop } — 놓았을 때 되돌아갈 애니메이션 스냅샷
+function startMainPullHold(player) {
+  const animName = MAIN_CHARACTER.pullAnimation;
+  if (!animName || !mainAnimationNames.includes(animName)) return; // 전용 모션이 없으면 스프링만으로 충분합니다
+  if (mainPullHold) return; // 이미 재생 중
   const state = player.animationState;
-  const current = heroGetCurrentTrack(state);
-  const backTo = (current && current.animation) ? current.animation.name : heroIdleAnimation;
+  const current = mainGetCurrentTrack(state);
+  const backTo = (current && current.animation) ? current.animation.name : mainIdleAnimation;
   const wasLoop = current ? current.loop : true;
   try {
     state.setAnimation(0, animName, true); // 잡고 있는 동안 반복 재생
   } catch (err) { return; }
-  heroPullHold = { backTo, wasLoop };
+  mainPullHold = { backTo, wasLoop };
 }
 
 // 볼을 놓으면 호출됩니다 — pull 모션을 멈추고, 잡기 전에 재생 중이던 애니메이션(보통
 // idle)으로 되돌립니다. releaseAnimation이 지정돼 있고 실제로 존재하면, 되돌아가기
 // 전에 그 후속 모션을 한 번 재생합니다.
-function stopHeroPullHold(player) {
-  if (!heroPullHold) return;
-  const { backTo, wasLoop } = heroPullHold;
-  heroPullHold = null;
-  const releaseAnim = HERO_CHARACTER.releaseAnimation;
+function stopMainPullHold(player) {
+  if (!mainPullHold) return;
+  const { backTo, wasLoop } = mainPullHold;
+  mainPullHold = null;
+  const releaseAnim = MAIN_CHARACTER.releaseAnimation;
   try {
     const state = player.animationState;
-    if (releaseAnim && heroAnimationNames.includes(releaseAnim)) {
+    if (releaseAnim && mainAnimationNames.includes(releaseAnim)) {
       state.setAnimation(0, releaseAnim, false);
-      state.addAnimation(0, backTo || heroIdleAnimation, wasLoop !== false, 0);
+      state.addAnimation(0, backTo || mainIdleAnimation, wasLoop !== false, 0);
     } else {
-      state.setAnimation(0, backTo || heroIdleAnimation, wasLoop !== false);
+      state.setAnimation(0, backTo || mainIdleAnimation, wasLoop !== false);
     }
   } catch (err) { /* noop */ }
 }
 
 // 정수리를 "쓰다듬는 동안" 반복 재생되는 pet 모션입니다. 시작할 때 재생 중이던 애니메이션이
 // 무엇이든(idle이든, 방금 친 hit 리액션이든) 끝나면 항상 idle로 되돌립니다.
-function startHeroPetHold(player) {
-  const animName = HERO_CHARACTER.petAnimation;
-  if (!animName || !heroAnimationNames.includes(animName)) return; // 전용 모션이 없으면 하트 효과만 나옵니다
-  if (heroPetHold) return; // 이미 재생 중
+function startMainPetHold(player) {
+  const animName = MAIN_CHARACTER.petAnimation;
+  if (!animName || !mainAnimationNames.includes(animName)) return; // 전용 모션이 없으면 하트 효과만 나옵니다
+  if (mainPetHold) return; // 이미 재생 중
   try {
     const entry = player.animationState.setAnimation(0, animName, true); // 쓰다듬는 동안 반복 재생
     if (entry) { entry.mixDuration = 0.1; }
   } catch (err) { return; }
-  heroPetHold = { backTo: heroIdleAnimation };
+  mainPetHold = { backTo: mainIdleAnimation };
 }
 
 // 손을 떼면 호출됩니다 — pet 반복을 멈추고, petEndAnimation이 있으면 한 번 재생한 뒤 idle로 돌아갑니다.
-function stopHeroPetHold(player) {
-  if (!heroPetHold) return;
-  const { backTo } = heroPetHold;
-  heroPetHold = null;
-  const endAnim = HERO_CHARACTER.petEndAnimation;
+function stopMainPetHold(player) {
+  if (!mainPetHold) return;
+  const { backTo } = mainPetHold;
+  mainPetHold = null;
+  const endAnim = MAIN_CHARACTER.petEndAnimation;
   try {
     const state = player.animationState;
-    if (endAnim && heroAnimationNames.includes(endAnim)) {
+    if (endAnim && mainAnimationNames.includes(endAnim)) {
       state.setAnimation(0, endAnim, false);
-      state.addAnimation(0, backTo || heroIdleAnimation, true, 0);
+      state.addAnimation(0, backTo || mainIdleAnimation, true, 0);
     } else {
-      state.setAnimation(0, backTo || heroIdleAnimation, true);
+      state.setAnimation(0, backTo || mainIdleAnimation, true);
     }
   } catch (err) { /* noop */ }
 }
 
 // 쓰다듬는 동안 정수리 점(뼈의 현재 화면 위치)에서 하트를 1~2개 띄웁니다.
-// 위치 계산은 heroClosestControlBoneName과 같은 방식(worldToScreen)이고,
+// 위치 계산은 mainClosestControlBoneName과 같은 방식(worldToScreen)이고,
 // 이펙트 레이어와 캔버스 사이의 미세한 위치 차이는 getBoundingClientRect로 보정합니다.
-function heroEffectAnchor(player, boneName) {
+function mainEffectAnchor(player, boneName) {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
-  const layer = document.getElementById('hero-effect-layer');
+  const layer = document.getElementById('main-effect-layer');
   const canvas = player && player.canvas;
   const skeleton = player && player.skeleton;
   const renderer = player && player.sceneRenderer;
   if (!layer || !canvas || !skeleton || !renderer || !renderer.camera) return null;
   const bone = skeleton.findBone(boneName);
-  const world = heroBoneWorld(bone);
+  const world = mainBoneWorld(bone);
   if (!world) return null;
   const p = new spine.Vector3(skeleton.x + world.x, skeleton.y + world.y, 0);
   renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
@@ -2416,14 +2768,14 @@ function heroEffectAnchor(player, boneName) {
   };
 }
 
-function spawnHeroHeart(player, boneName) {
-  const a = heroEffectAnchor(player, boneName);
+function spawnMainHeart(player, boneName) {
+  const a = mainEffectAnchor(player, boneName);
   if (!a) return;
   if (a.layer.childElementCount > 14) return; // 혹시 너무 많이 쌓이면 이번 하트는 건너뜁니다
   const count = 1 + Math.floor(Math.random() * 2);
   for (let i = 0; i < count; i++) {
     const el = document.createElement('span');
-    el.className = 'hero-heart';
+    el.className = 'main-heart';
     el.textContent = '♥';
     el.style.left = (a.x + (Math.random() - 0.5) * 20) + 'px';
     el.style.top = a.y + 'px';
@@ -2435,16 +2787,16 @@ function spawnHeroHeart(player, boneName) {
   }
 }
 
-// 정수리를 톡 쳤을 때: 위쪽 150° 부채꼴로 별이 터져 나갑니다. 개수/거리는 위쪽 HERO_STAR_* 상수로 조절해요.
-function spawnHeroStarBurst(player, boneName) {
-  const a = heroEffectAnchor(player, boneName);
+// 정수리를 톡 쳤을 때: 위쪽 150° 부채꼴로 별이 터져 나갑니다. 개수/거리는 위쪽 MAIN_STAR_* 상수로 조절해요.
+function spawnMainStarBurst(player, boneName) {
+  const a = mainEffectAnchor(player, boneName);
   if (!a) return;
-  const count = HERO_STAR_COUNT_MIN + Math.floor(Math.random() * (HERO_STAR_COUNT_MAX - HERO_STAR_COUNT_MIN + 1));
+  const count = MAIN_STAR_COUNT_MIN + Math.floor(Math.random() * (MAIN_STAR_COUNT_MAX - MAIN_STAR_COUNT_MIN + 1));
   for (let i = 0; i < count; i++) {
     const angle = (-90 + (Math.random() - 0.5) * 150) * Math.PI / 180;
-    const dist = HERO_STAR_DIST_MIN + Math.random() * (HERO_STAR_DIST_MAX - HERO_STAR_DIST_MIN);
+    const dist = MAIN_STAR_DIST_MIN + Math.random() * (MAIN_STAR_DIST_MAX - MAIN_STAR_DIST_MIN);
     const el = document.createElement('span');
-    el.className = 'hero-star';
+    el.className = 'main-star';
     el.textContent = '★';
     el.style.left = a.x + 'px';
     el.style.top = a.y + 'px';
@@ -2460,32 +2812,32 @@ function spawnHeroStarBurst(player, boneName) {
 // 컨트롤 포인트를 일정 거리 이상 끌었다가 놓는 순간 호출됩니다. boneName은 실제로
 // 눌렸던 뼈 이름이므로(볼이든 정수리든) 그 뼈를 기준으로 스프링 되돌림을 겁니다.
 // isDragBone이면 releaseAnimation이 지정돼 있을 때 그걸 우선 재생합니다.
-function playHeroReleaseReaction(player, boneName, { isDragBone } = {}) {
-  const hasReleaseAnim = isDragBone && HERO_CHARACTER.releaseAnimation && heroAnimationNames.includes(HERO_CHARACTER.releaseAnimation);
+function playMainReleaseReaction(player, boneName, { isDragBone } = {}) {
+  const hasReleaseAnim = isDragBone && MAIN_CHARACTER.releaseAnimation && mainAnimationNames.includes(MAIN_CHARACTER.releaseAnimation);
   if (isDragBone) {
     try {
       if (hasReleaseAnim) {
-        player.setAnimation(HERO_CHARACTER.releaseAnimation, false);
-        player.animationState.addAnimation(0, heroIdleAnimation, true, 0);
+        player.setAnimation(MAIN_CHARACTER.releaseAnimation, false);
+        player.animationState.addAnimation(0, mainIdleAnimation, true, 0);
       } else {
-        player.setAnimation(heroIdleAnimation, true);
+        player.setAnimation(mainIdleAnimation, true);
       }
     } catch (err) { /* noop */ }
   }
 
   const bone = player.skeleton.findBone(boneName);
-  let off = heroOffsets.get(boneName);
+  let off = mainOffsets.get(boneName);
   if (bone && !off) {
     // 혹시 초기화 시점에 캡처되지 않은 뼈라면, 지금이라도(이미 밀려난 상태겠지만)
     // 기록해둡니다. 정상 흐름에서는 success 콜백에서 이미 캡처돼 있습니다.
-    const pose0 = heroBonePose(bone);
+    const pose0 = mainBonePose(bone);
     off = { x: 0, y: 0, vx: 0, vy: 0, baseX: pose0.x, baseY: pose0.y, dragging: false, active: false };
-    heroOffsets.set(boneName, off);
+    mainOffsets.set(boneName, off);
   }
   if (bone && off) {
     // 지금까지 드래그로 밀려난 거리(baseX/Y 대비)를 초기 변위로 두고, 다음 프레임부터
     // 물리 루프의 스프링 계산이 이 값을 0으로 감쇠시키며 되돌립니다.
-    const pose = heroBonePose(bone);
+    const pose = mainBonePose(bone);
     off.x = pose.x - off.baseX;
     off.y = pose.y - off.baseY;
     off.vx = 0; off.vy = 0;
@@ -2497,17 +2849,17 @@ function playHeroReleaseReaction(player, boneName, { isDragBone } = {}) {
 // 히트 포인트(정수리)를 톡 클릭했을 때: hitAnimation이 지정돼 있으면 그걸 우선
 // 재생하고(끝나면 angryAnimation → idle), 없으면 코드가 직접 "콩콩" 눌렸다
 // 튕겨오르는 스쿼시 효과를 계산합니다. boneName은 실제로 눌렸던 뼈 이름입니다.
-function playHeroHitReaction(player, boneName) {
-  if (HERO_CHARACTER.hitAnimation && heroAnimationNames.includes(HERO_CHARACTER.hitAnimation)) {
+function playMainHitReaction(player, boneName) {
+  if (MAIN_CHARACTER.hitAnimation && mainAnimationNames.includes(MAIN_CHARACTER.hitAnimation)) {
     try {
       const state = player.animationState;
       // index와 동일: hit → hit_end → idle 순서로, 믹스/알파는 기본값 그대로 씁니다.
       // (연타하면 setAnimation이 현재 재생을 끊고 hit을 처음부터 다시 재생합니다.)
-      state.setAnimation(0, HERO_CHARACTER.hitAnimation, false);
-      if (HERO_CHARACTER.angryAnimation && heroAnimationNames.includes(HERO_CHARACTER.angryAnimation)) {
-        state.addAnimation(0, HERO_CHARACTER.angryAnimation, false, 0);
+      state.setAnimation(0, MAIN_CHARACTER.hitAnimation, false);
+      if (MAIN_CHARACTER.angryAnimation && mainAnimationNames.includes(MAIN_CHARACTER.angryAnimation)) {
+        state.addAnimation(0, MAIN_CHARACTER.angryAnimation, false, 0);
       }
-      state.addAnimation(0, heroIdleAnimation, true, 0);
+      state.addAnimation(0, mainIdleAnimation, true, 0);
     } catch (err) { /* noop */ }
     return;
   }
@@ -2524,26 +2876,27 @@ function playHeroHitReaction(player, boneName) {
 // x/y/rotation/scale을 직접 키프레임으로 갖고 있지 않다면, 여기서 써넣은 값은
 // 다음 프레임의 apply()에서도 지워지지 않고 그대로 남아있습니다(참고 사이트의
 // applyProceduralEffects와 동일한 원리).
-function startHeroPhysicsLoop(player) {
+function startMainPhysicsLoop(player) {
   let last = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    applyHeroProceduralEffects(player, dt);
+    if (player.paused) return;
+    applyMainProceduralEffects(player, dt);
   }
   requestAnimationFrame(loop);
 }
 
-function applyHeroProceduralEffects(player, dt) {
+function applyMainProceduralEffects(player, dt) {
   const skeleton = player && player.skeleton;
   if (!skeleton) return;
 
   // 1) 볼(드래그) 스프링: 놓인 뒤 0을 향해 감쇠 진동하며 되돌아옵니다.
   //    (참고 사이트의 k=900 / damping=24, 세미-임플리싯 오일러 적분과 동일)
-  heroOffsets.forEach((off, boneName) => {
+  mainOffsets.forEach((off, boneName) => {
     const bone = skeleton.findBone(boneName);
-    if (!bone) { heroOffsets.delete(boneName); return; }
+    if (!bone) { mainOffsets.delete(boneName); return; }
     if (off.dragging) return; // 드래그 중엔 SpinePlayer 기본 기능이 위치를 담당합니다.
     // ★ index(볼루록 갤러리)와 같은 방식: 스프링이 돌아가는 중일 때만 atama/cheek 위치를 씁니다.
     //   예전엔 쉬는 동안에도 매 프레임 이 뼈들의 x/y를 셋업 위치로 고정(pin)해서,
@@ -2551,29 +2904,29 @@ function applyHeroProceduralEffects(player, dt) {
     //   따라가는 head/face 트랜스폼 제약)이 전부 덮어써졌습니다.
     if (!off.active) return;
 
-    const ax = -HERO_SPRING_STIFFNESS * off.x - HERO_SPRING_DAMPING * off.vx;
-    const ay = -HERO_SPRING_STIFFNESS * off.y - HERO_SPRING_DAMPING * off.vy;
+    const ax = -MAIN_SPRING_STIFFNESS * off.x - MAIN_SPRING_DAMPING * off.vx;
+    const ay = -MAIN_SPRING_STIFFNESS * off.y - MAIN_SPRING_DAMPING * off.vy;
     off.vx += ax * dt; off.vy += ay * dt;
     off.x += off.vx * dt; off.y += off.vy * dt;
 
     if (Math.abs(off.x) < 0.05 && Math.abs(off.y) < 0.05 && Math.abs(off.vx) < 0.05 && Math.abs(off.vy) < 0.05) {
       // 충분히 잦아들었으면 정확히 원위치로 스냅합니다.
-      // ★ 버그였던 지점: 여기서 heroOffsets.delete(boneName)를 했었는데, 로드 직후
+      // ★ 버그였던 지점: 여기서 mainOffsets.delete(boneName)를 했었는데, 로드 직후
       //   초기값이 이미 (x:0, y:0, vx:0, vy:0)이라 이 조건을 즉시 만족해버려서
       //   물리 루프가 시작되자마자(드래그를 한 번도 하기 전에!) cheek/atama 항목이
       //   Map에서 통째로 사라졌습니다. 그 이후 볼을 당겼다 놓으면
-      //   playHeroReleaseReaction()이 "항목이 없다"고 판단해 baseX/baseY를 그
+      //   playMainReleaseReaction()이 "항목이 없다"고 판단해 baseX/baseY를 그
       //   순간(=이미 당겨진 위치)으로 다시 캡처해버렸고, 그러면 변위가 0으로
       //   계산되어 스프링이 되돌릴 거리 자체가 없어져 "당긴 자리에 고정"되는
       //   현상이 생겼습니다. 이제는 삭제하지 않고 값만 0으로 스냅해 항목을
       //   계속 살려둡니다(컨트롤 뼈가 몇 개 안 되니 매 프레임 계산해도 비용은 미미합니다).
       off.x = 0; off.y = 0; off.vx = 0; off.vy = 0;
-      const posePin = heroBonePose(bone);
+      const posePin = mainBonePose(bone);
       posePin.x = off.baseX; posePin.y = off.baseY; // 마지막 한 번만 정확히 원위치로 스냅
       off.active = false;                            // 그 뒤로는 애니메이션이 자유롭게 씁니다
       return;
     }
-    const poseSpring = heroBonePose(bone);
+    const poseSpring = mainBonePose(bone);
     poseSpring.x = off.baseX + off.x;
     poseSpring.y = off.baseY + off.y;
   });
@@ -2583,12 +2936,12 @@ function applyHeroProceduralEffects(player, dt) {
   //    항상 좌우로 납작 · 상하로 짧게 눌리도록 월드 좌표 행렬을 분해해서 계산합니다.
   //    (리그의 부모 체인이 많이 회전돼 있어도 눌리는 방향이 비스듬해지지 않습니다.)
   const now = performance.now();
-  heroPatEffects.forEach((eff, boneName) => {
+  mainPatEffects.forEach((eff, boneName) => {
     const bone = skeleton.findBone(boneName);
-    const t = (now - eff.start) / HERO_HIT_DURATION_MS;
+    const t = (now - eff.start) / MAIN_HIT_DURATION_MS;
     if (t >= 1 || !bone) {
       if (bone) {
-        const poseReset = heroBonePose(bone);
+        const poseReset = mainBonePose(bone);
         poseReset.rotation = eff.baseRotation;
         poseReset.scaleX = eff.baseScaleX;
         poseReset.scaleY = eff.baseScaleY;
@@ -2597,29 +2950,29 @@ function applyHeroProceduralEffects(player, dt) {
         poseReset.x = eff.baseX;
         poseReset.y = eff.baseY;
       }
-      heroPatEffects.delete(boneName);
+      mainPatEffects.delete(boneName);
       return;
     }
     // 참고 사이트와 동일한 바운스 커브: 임팩트 순간 확 눌렸다가 작은 반동을 남기고 감쇠합니다.
     const bounce = Math.sin(t * Math.PI * 2.4) * Math.exp(-t * 4.5);
-    const amount = HERO_HIT_SQUASH_AMOUNT * bounce; // >0 이면 옆으로 눌림, <0 이면 살짝 늘어나는 반동
+    const amount = MAIN_HIT_SQUASH_AMOUNT * bounce; // >0 이면 옆으로 눌림, <0 이면 살짝 늘어나는 반동
 
-    const pose = heroBonePose(bone);
+    const pose = mainBonePose(bone);
     // ★ 여기도 마찬가지 원인: parent.a/b/c/d는 이 런타임에서 parent.appliedPose에
     //   있습니다. bone.parent에서 직접 읽으면 undefined라 determinant가 NaN이 되고
     //   "> 1e-9" 체크가 항상 실패해서 조용히 대체 경로(로컬 축 기준)로만 빠졌습니다.
-    const parentMatrix = heroBoneWorldMatrix(bone.parent);
+    const parentMatrix = mainBoneWorldMatrix(bone.parent);
     let applied = false;
     if (parentMatrix) {
       const { a: pa, b: pb, c: pc, d: pd } = parentMatrix;
       // 1) 스쿼시를 적용하지 않았을 때의 월드 행렬(부모 × 기본 로컬 포즈)을 구하고,
-      const L = heroLocalMatrixFromPose(eff.baseRotation, eff.baseScaleX, eff.baseScaleY, eff.baseShearX, eff.baseShearY);
+      const L = mainLocalMatrixFromPose(eff.baseRotation, eff.baseScaleX, eff.baseScaleY, eff.baseShearX, eff.baseShearY);
       const a0 = pa * L.a + pb * L.c, b0 = pa * L.b + pb * L.d;
       const c0 = pc * L.a + pd * L.c, d0 = pc * L.b + pd * L.d;
       // 2) 그 월드 행렬을 화면 기준 x/y축으로 그대로 스케일한 뒤,
       const sx = 1 + amount, sy = 1 - amount;
       // 3) 다시 이 뼈의 로컬 회전/스케일/시어 값으로 되돌립니다.
-      const decomposed = heroDecomposeWorldToLocal(a0 * sx, b0 * sx, c0 * sy, d0 * sy, pa, pb, pc, pd);
+      const decomposed = mainDecomposeWorldToLocal(a0 * sx, b0 * sx, c0 * sy, d0 * sy, pa, pb, pc, pd);
       if (decomposed) {
         pose.rotation = decomposed.rotation;
         pose.scaleX = decomposed.scaleX;
@@ -2656,24 +3009,24 @@ function applyHeroProceduralEffects(player, dt) {
 }
 
 // ---------- 참고 사이트와 동일한 방식의 월드 ↔ 로컬 행렬 변환 헬퍼 ----------
-function heroDegToRad(deg) { return deg * Math.PI / 180; }
-function heroRadToDeg(rad) { return rad * 180 / Math.PI; }
+function mainDegToRad(deg) { return deg * Math.PI / 180; }
+function mainRadToDeg(rad) { return rad * 180 / Math.PI; }
 
 // 기본(스쿼시 적용 전) 로컬 포즈로부터 2x2 로컬 행렬(회전+스케일+시어, 이동 제외)을 만듭니다.
 // Spine의 Bone.updateWorldTransform과 동일한 공식입니다.
-function heroLocalMatrixFromPose(rotation, scaleX, scaleY, shearX, shearY) {
+function mainLocalMatrixFromPose(rotation, scaleX, scaleY, shearX, shearY) {
   const rotationY = rotation + 90 + shearY;
   return {
-    a: Math.cos(heroDegToRad(rotation + shearX)) * scaleX,
-    b: Math.cos(heroDegToRad(rotationY)) * scaleY,
-    c: Math.sin(heroDegToRad(rotation + shearX)) * scaleX,
-    d: Math.sin(heroDegToRad(rotationY)) * scaleY
+    a: Math.cos(mainDegToRad(rotation + shearX)) * scaleX,
+    b: Math.cos(mainDegToRad(rotationY)) * scaleY,
+    c: Math.sin(mainDegToRad(rotation + shearX)) * scaleX,
+    d: Math.sin(mainDegToRad(rotationY)) * scaleY
   };
 }
 
 // 원하는 월드 2x2 행렬(wa,wb,wc,wd)과 부모의 현재 월드 2x2 행렬(pa,pb,pc,pd)이 주어졌을 때,
 // 그 월드 행렬을 재현할 로컬 rotation/scaleX/scaleY/shearY(shearX는 0으로 고정)를 계산합니다.
-function heroDecomposeWorldToLocal(wa, wb, wc, wd, pa, pb, pc, pd) {
+function mainDecomposeWorldToLocal(wa, wb, wc, wd, pa, pb, pc, pd) {
   const det = pa * pd - pb * pc;
   if (Math.abs(det) < 1e-9) return null;
   const pid = 1 / det;
@@ -2689,11 +3042,11 @@ function heroDecomposeWorldToLocal(wa, wb, wc, wd, pa, pb, pc, pd) {
   const angle2 = Math.atan2(rd, rb);
   const shearY = angle2 - rotation - Math.PI / 2;
   return {
-    rotation: heroRadToDeg(rotation),
+    rotation: mainRadToDeg(rotation),
     scaleX,
     scaleY,
     shearX: 0,
-    shearY: heroRadToDeg(shearY)
+    shearY: mainRadToDeg(shearY)
   };
 }
 
@@ -2719,6 +3072,29 @@ document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
   closeBtn.addEventListener('click', function () {
     el.hidden = true;
     try { sessionStorage.setItem('pcNoticeClosed', '1'); } catch (err) { /* noop */ }
+  });
+})();
+
+// 모바일 데이터 안내 + 데이터 절약 모드 토글 (모바일/터치 기기 또는 브라우저 데이터 절약 설정일 때 표시)
+(function () {
+  var el = document.getElementById('data-notice');
+  var saverBtn = document.getElementById('data-saver-btn');
+  var closeBtn = document.getElementById('data-notice-close');
+  if (!el || !saverBtn || !closeBtn) return;
+  var closed = false;
+  try { closed = sessionStorage.getItem('dataNoticeClosed') === '1'; } catch (err) { /* noop */ }
+  var mobile = window.matchMedia && window.matchMedia('(max-width: 900px), (pointer: coarse)').matches;
+  var conn = navigator.connection || {};
+  if ((mobile || conn.saveData || conn.type === 'cellular') && !closed) el.hidden = false;
+  function syncBtn() {
+    saverBtn.setAttribute('aria-pressed', dataSaver ? 'true' : 'false');
+    saverBtn.textContent = dataSaver ? '데이터 절약 모드 켜짐' : '데이터 절약 모드';
+  }
+  syncBtn();
+  saverBtn.addEventListener('click', function () { setDataSaver(!dataSaver); });
+  closeBtn.addEventListener('click', function () {
+    el.hidden = true;
+    try { sessionStorage.setItem('dataNoticeClosed', '1'); } catch (err) { /* noop */ }
   });
 })();
 </script>
