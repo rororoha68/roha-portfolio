@@ -559,6 +559,11 @@
                  예) slime(메인 jsonUrl/atlasUrl) + roha(companions). 같은 스파인 좌표계로 그려진 파일이어야 하고,
                  위치가 맞도록 이 작업물의 viewport를 꼭 적어주세요. 카드 썸네일과 크게 보기 모두에 적용되며,
                  같은 이름의 모션이 있으면 함께 바뀝니다. 추가 스파인은 모션만 재생합니다(상호작용은 메인만).
+                 companions 항목에 partialAlpha: { prefix: "ta_", alpha: 0.5 } (이름이 ta_ 로 시작하는 슬롯) 또는
+                 partialAlpha: { slots: ["슬롯이름", ...], alpha: 0.5 } 를 넣으면 그 슬롯들만
+                 하나로 합쳐 반투명하게 합니다(파츠끼리 비치지 않음). 해당 슬롯들은 나머지 파츠 위에 그려집니다.
+                 작업물 자체(메인 스켈레톤)에 쓰려면 작업물 항목에 같은 형식으로 partialAlpha: { prefix: "ta_", alpha: 0.5 } 를 적으면 됩니다.
+                 (카드 썸네일과 크게 보기 모두 적용. companions와 메인 각각 따로 지정합니다.)
    lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 }   (선택) 캐릭터가 마우스를 따라보게 합니다. (nerjimaseyo 월페이퍼와 같은 방식)
                  bone 뼈가 브라우저 창 기준 마우스 위치(-1~1)에 rangeX/rangeY를 곱한 만큼 움직이고(follow = 추종 속도),
                  메인과 companions 모두에 적용됩니다. range 하나만 적으면 가로/세로 둘 다 그 값을 씁니다.
@@ -730,7 +735,7 @@ const PROJECTS = [
     badgeType: "personal",
     jsonUrl: "assets/slime/slime.json",
     atlasUrl: "assets/slime/slime.atlas",
-    companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front" } ],
+    companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front", partialAlpha: { prefix: "ta_", alpha: 0.5 } } ],
     lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
     viewport: { x: -500, y: -100, width: 1000, height: 1000 },   // ★ 두 캐릭터가 모두 들어오도록 조절하세요
     illustrator: { name: "로하" },
@@ -1299,6 +1304,126 @@ function attachLookAt(player, cfg, opts) {
   };
 }
 
+// ---------- 일부 슬롯만 "묶어서" 반투명하게 (partialAlpha) ----------
+// 슬롯별로 알파를 낮추면 파츠끼리 서로 비쳐 보입니다. 이 함수는 지정한 슬롯들만
+// 오프스크린 프레임버퍼에 먼저 불투명하게 그려 하나의 이미지로 합친 다음,
+// 그 결과를 한 번에 alpha만큼 반투명하게 얹습니다. (파츠 분리·애니메이션은 그대로)
+//   사용법: companions 항목에  partialAlpha: { prefix: "ta_", alpha: 0.5 }
+//     → 스파인에서 슬롯 이름을 ta_ 로 시작하게 지어두면(예: ta_앞머리, ta_눈) 자동으로 한 그룹이 됩니다.
+//     (슬롯을 직접 나열하려면 slots: ["슬롯이름1", ...] 도 쓸 수 있고, 둘을 같이 써도 됩니다.)
+//   ★ 지정한 슬롯들은 나머지 파츠보다 "위"에 그려집니다. (슬롯 이름은 스파인 트리의 슬롯 이름 그대로)
+//   SpinePlayer의 공개 훅(update: 그리기 직전 / draw: 그린 직후)만 사용하므로 플레이어 코드는 건드리지 않습니다.
+function makePartialAlphaHooks(cfg) {
+  const names = (cfg && cfg.slots) || [];
+  const prefix = (cfg && cfg.prefix) || '';   // 슬롯 이름이 이 접두어로 시작하면 그룹에 포함 (예: "ta_")
+  const alpha = (cfg && Number.isFinite(cfg.alpha)) ? cfg.alpha : 0.5;
+  let gl = null, fbo = null, quad = null;
+  let group = null, saved = null, active = false, warned = false;
+
+  function compile(type, code) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, code); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function makeQuad() {
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER,
+      'attribute vec2 p; varying vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }'));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER,
+      'precision mediump float; uniform sampler2D t; uniform float a; varying vec2 uv;' +
+      'void main(){ gl_FragColor = texture2D(t, uv) * a; }'));   // 프리멀티플라이드 알파라 전 채널에 곱함
+    gl.linkProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    return { prog, buf, loc: gl.getAttribLocation(prog, 'p'),
+             uT: gl.getUniformLocation(prog, 't'), uA: gl.getUniformLocation(prog, 'a') };
+  }
+  function ensureFbo(w, h) {
+    if (fbo && fbo.w === w && fbo.h === h) return;
+    if (fbo) { gl.deleteFramebuffer(fbo.fb); gl.deleteTexture(fbo.tex); }
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const fb = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    fbo = { fb, tex, w, h };
+  }
+
+  return {
+    // 플레이어가 화면을 그리기 직전: 그룹만 오프스크린에 그려 두고, 본 그리기에서는 그룹을 숨깁니다.
+    update(player) {
+      try {
+        const skel = player.skeleton;
+        if (!skel) return;
+        if (!group) {
+          group = new Set(names.map((n) => skel.findSlot(n)).filter(Boolean));
+          if (prefix) skel.slots.forEach((s) => { if (s.data.name.startsWith(prefix)) group.add(s); });
+          if (!group.size && !warned) {
+            warned = true;
+            console.warn('[partialAlpha] 일치하는 슬롯이 없습니다. (prefix: "' + prefix + '") 이 스켈레톤의 슬롯 이름:',
+              skel.slots.map((s) => s.data.name));
+          }
+        }
+        if (!group.size) return;
+        gl = player.context.gl;
+        if (!quad) quad = makeQuad();
+        const W = player.canvas.width, H = player.canvas.height;
+        if (W < 1 || H < 1) return;
+        ensureFbo(W, H);
+
+        saved = skel.slots.map((s) => s.color.a);
+        // 1) 그룹 슬롯만 프레임버퍼에 불투명하게 그림 (파츠끼리는 여기서 먼저 합쳐짐)
+        skel.slots.forEach((s, i) => { s.color.a = group.has(s) ? saved[i] : 0; });
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fb);
+        gl.viewport(0, 0, W, H);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        const r = player.sceneRenderer;
+        r.begin(); r.drawSkeleton(skel); r.end();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, W, H);
+        // 2) 플레이어의 본 그리기에서는 그룹을 빼고 그리도록 숨김
+        skel.slots.forEach((s, i) => { s.color.a = group.has(s) ? 0 : saved[i]; });
+        active = true;
+      } catch (err) {
+        console.error('[partialAlpha] 오류:', err);
+        active = false;
+      }
+    },
+    // 플레이어가 그린 직후: 알파를 원래대로 되돌리고, 합쳐 둔 그룹을 반투명하게 얹습니다.
+    draw(player) {
+      if (!active) return;
+      active = false;
+      try {
+        const skel = player.skeleton;
+        skel.slots.forEach((s, i) => { s.color.a = saved[i]; });
+        gl.useProgram(quad.prog);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quad.buf);
+        gl.enableVertexAttribArray(quad.loc);
+        gl.vertexAttribPointer(quad.loc, 2, gl.FLOAT, false, 0, 0);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, fbo.tex);
+        gl.uniform1i(quad.uT, 0);
+        gl.uniform1f(quad.uA, alpha);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        gl.disableVertexAttribArray(quad.loc);
+      } catch (err) {
+        console.error('[partialAlpha] 오류:', err);
+      }
+    }
+  };
+}
+
 // ---------- 추가 스파인(companions) 겹쳐 올리기 ----------
 // 작업물에 companions: [ { jsonUrl, atlasUrl, layer: "front"|"back", viewport? } ] 를 넣으면
 //   메인 스파인 위(또는 뒤)에 같은 크기로 겹쳐서 함께 재생합니다. (예: slime + roha)
@@ -1322,6 +1447,7 @@ function createCompanionLayers(proj, hostEl, opts) {
     handle.els.push(el);
     new spine.SpinePlayer(el, {
       skeleton: c.jsonUrl,
+      ...(c.partialAlpha ? makePartialAlphaHooks(c.partialAlpha) : {}),   // 일부 슬롯만 반투명 (선택)
       atlas: c.atlasUrl,
       animation: startAnim || undefined,
       viewport: buildProjectViewport({ viewport: c.viewport || proj.viewport }),
@@ -1387,6 +1513,7 @@ async function initCardPlayer(proj, i) {
   if (liveRefs[i] !== ref || !document.getElementById('player-' + i)) return;
   cardPlayers[i] = new spine.SpinePlayer('player-' + i, {
     skeleton: proj.jsonUrl,
+    ...(proj.partialAlpha ? makePartialAlphaHooks(proj.partialAlpha) : {}),   // 일부 슬롯만 반투명 (선택)
     atlas: proj.atlasUrl,
     animation: startAnim || undefined, // 미리 알아낸 이름으로 바로 재생 시작
     viewport: buildProjectViewport(proj),
@@ -1560,6 +1687,7 @@ async function openWorkModal(i) {
   // PROJECTS 배열의 controlBones에 추가하면 바로 반영됩니다.
   workModalPlayer = new spine.SpinePlayer(workModalPlayerEl, {
     skeleton: proj.jsonUrl,
+    ...(proj.partialAlpha ? makePartialAlphaHooks(proj.partialAlpha) : {}),   // 일부 슬롯만 반투명 (선택)
     atlas: proj.atlasUrl,
     animation: startAnim || undefined, // 미리 알아낸 이름으로 바로 재생 시작
     viewport: buildProjectViewport(proj),
@@ -2255,6 +2383,8 @@ const MAIN_CHARACTER = {
   // 마우스 시선 따라가기 (nerjimaseyo 월페이퍼와 같은 방식). 끄려면 lookAt: null
   //   bone 뼈가 창 기준 마우스 위치 × rangeX/rangeY 만큼 움직이고, 톡/쓰다듬기/잡아당기기 중에는 자동으로 양보합니다.
   lookAt: { bone: "atama", rangeX: 150, rangeY: 100, follow: 8 },
+  // (선택) 메인 캐릭터에서 이름이 ta_ 로 시작하는 슬롯만 묶어서 반투명하게. 쓰려면 앞의 // 를 지우세요.
+  // partialAlpha: { prefix: "ta_", alpha: 0.5 },
   // ★ 함께 보여줄 추가 캐릭터들 (스파인 파일 여러 개를 한 원 안에 겹쳐서 표시)
   //   - 메인 캐릭터(slime)와 "같은 스파인 좌표계"로 그려진 파일이어야 위치가 그대로 맞습니다.
   //   - viewport를 생략하면 메인 캐릭터와 같은 영역을 씁니다. (캐릭터별로 따로 주고 싶을 때만 넣으세요)
@@ -2262,7 +2392,8 @@ const MAIN_CHARACTER = {
   //   - 추가 캐릭터는 지금은 모션만 재생합니다. (톡/쓰다듬기/볼 당기기 상호작용은 메인 캐릭터만)
   //   roha를 넣을 때는 아래 주석을 풀고 경로만 맞추면 됩니다:
   companions: [
-    // { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", idleAnimation: "idle", layer: "front" },
+    // { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", idleAnimation: "idle", layer: "front",
+    //   partialAlpha: { prefix: "ta_", alpha: 0.5 } },   // ← ta_ 로 시작하는 슬롯만 반투명 (선택)
   ],
   // 원 안에 캐릭터를 얼마나 확대해서 보여줄지: 스켈레톤 좌표계 기준 뷰포트입니다.
   // [x, y, width, height] — (x,y)는 뷰포트 왼쪽 아래 모서리, width/height는 보이는 범위.
@@ -2335,6 +2466,7 @@ async function initMainSpine() {
   }
   mainSpinePlayer = new spine.SpinePlayer('main-spine-player', {
     skeleton: MAIN_CHARACTER.jsonUrl,
+    ...(MAIN_CHARACTER.partialAlpha ? makePartialAlphaHooks(MAIN_CHARACTER.partialAlpha) : {}),   // 일부 슬롯만 반투명 (선택)
     atlas: MAIN_CHARACTER.atlasUrl,
     animation: startAnim || undefined, // 미리 알아낸 이름으로 바로 재생 시작
     showControls: false,
@@ -2401,6 +2533,7 @@ async function initMainCompanions() {
     stage.insertBefore(el, document.getElementById('main-effect-layer'));
     new spine.SpinePlayer(el, {
       skeleton: c.jsonUrl,
+      ...(c.partialAlpha ? makePartialAlphaHooks(c.partialAlpha) : {}),   // 일부 슬롯만 반투명 (선택)
       atlas: c.atlasUrl,
       animation: startAnim || undefined,
       showControls: false,
