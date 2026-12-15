@@ -559,6 +559,9 @@
                  예) slime(메인 jsonUrl/atlasUrl) + roha(companions). 같은 스파인 좌표계로 그려진 파일이어야 하고,
                  위치가 맞도록 이 작업물의 viewport를 꼭 적어주세요. 카드 썸네일과 크게 보기 모두에 적용되며,
                  같은 이름의 모션이 있으면 함께 바뀝니다. 추가 스파인은 모션만 재생합니다(상호작용은 메인만).
+                 위치 옮기기: 작업물(메인)과 companions 항목 각각에 offsetX / offsetY 를 적으면 그 캐릭터만 옮깁니다.
+                 (스켈레톤 좌표 단위, +X 오른쪽 / +Y 위쪽. 예: 메인 offsetX: 250, roha offsetX: -250 → roha 왼쪽, 메인 오른쪽)
+                 위치가 잘 안 맞으면 viewport에 debugRender: true 를 넣어 보이는 영역을 확인하며 조절하세요.
                  companions 항목에 partialAlpha: { prefix: "ta_", alpha: 0.5 } (이름이 ta_ 로 시작하는 슬롯) 또는
                  partialAlpha: { slots: ["슬롯이름", ...], alpha: 0.5 } 를 넣으면 그 슬롯들만
                  하나로 합쳐 반투명하게 합니다(파츠끼리 비치지 않음). 해당 슬롯들은 나머지 파츠 위에 그려집니다.
@@ -735,9 +738,10 @@ const PROJECTS = [
     badgeType: "personal",
     jsonUrl: "assets/slime/slime.json",
     atlasUrl: "assets/slime/slime.atlas",
-    companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front", partialAlpha: { prefix: "ta_", alpha: 0.5 } } ],
+    offsetX: 250,   // slime를 오른쪽으로 (스켈레톤 좌표 단위). 간격/겹침은 이 값과 아래 roha offsetX로 조절
+    companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front", offsetX: -250, partialAlpha: { prefix: "ta_", alpha: 0.5 } } ],   // roha를 왼쪽으로
     lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
-    viewport: { x: -500, y: -100, width: 1000, height: 1000 },   // ★ 두 캐릭터가 모두 들어오도록 조절하세요
+    viewport: { x: -650, y: -100, width: 1300, height: 1000 },   // ★ 두 캐릭터가 모두 들어오도록 조절하세요 (옆으로 나란히 서서 가로를 넓힘)
     illustrator: { name: "로하" },
     controlBones: ["cheek", "atama"]
   },
@@ -1146,8 +1150,11 @@ renderWorksFilter();
 function buildProjectViewport(proj) {
   const v = proj && proj.viewport;
   if (!v) return undefined;
+  // offsetX/offsetY: 캐릭터를 화면 안에서 옮기는 값(스켈레톤 좌표 단위). +X는 오른쪽, +Y는 위쪽.
+  // (캐릭터를 오른쪽으로 옮기려면 보는 영역(viewport)을 반대로 왼쪽으로 옮깁니다.)
+  const ox = Number(proj.offsetX) || 0, oy = Number(proj.offsetY) || 0;
   return {
-    x: v.x, y: v.y, width: v.width, height: v.height,
+    x: v.x - ox, y: v.y - oy, width: v.width, height: v.height,
     padLeft: 0, padRight: 0, padTop: 0, padBottom: 0,
     debugRender: !!v.debugRender
   };
@@ -1449,7 +1456,7 @@ function createCompanionLayers(proj, hostEl, opts) {
       ...(c.partialAlpha ? makePartialAlphaHooks(c.partialAlpha) : {}),   // 일부 슬롯만 반투명 (선택)
       atlas: c.atlasUrl,
       animation: startAnim || undefined,
-      viewport: buildProjectViewport({ viewport: c.viewport || proj.viewport }),
+      viewport: buildProjectViewport({ viewport: c.viewport || proj.viewport, offsetX: c.offsetX, offsetY: c.offsetY }),
       showControls: false,
       interactive: false,
       alpha: true,
