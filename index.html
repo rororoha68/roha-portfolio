@@ -619,7 +619,7 @@ const PROJECTS = [
     offsetX: 250,   // slime를 오른쪽으로 (스켈레톤 좌표 단위). 간격/겹침은 이 값과 아래 roha offsetX로 조절
     companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "back", offsetX: -250, partialAlpha: { prefix: "ta_", alpha: 0.5 } } ],   // roha를 왼쪽으로
     lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
-    viewport: { x: -1280, y: -650, width: 2560, height: 2000 },   // ★ 보이는 영역이 넓을수록 캐릭터가 작아져요 (가로·세로를 같은 비율로 키우세요). 중심 (0, 350) 기준
+    viewport: { x: -1160, y: -120, width: 2100, height: 1900 },   // ★ 전신이 다 보이도록 아래쪽 여백을 줄이고 위쪽을 넓힘. 머리가 잘리면 height를 키우세요(예: 2000). 보이는 영역이 넓을수록 캐릭터가 작아져요
     illustrator: { name: "로하" },
     controlBones: ["cheek", "atama"]
   },
