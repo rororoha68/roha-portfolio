@@ -1239,6 +1239,17 @@ function lockLookConstraintMix(skeleton, boneName) {
   }
 }
 
+// 시선 뼈 찾기: 지정한 이름 → 없으면 atama / head 계열 이름으로 대체 (리그마다 이름이 다를 수 있어서)
+function findLookBone(skeleton, name) {
+  let b = skeleton.findBone(name);
+  if (b) return b;
+  const list = skeleton.bones || [];
+  const nm = (x) => String((x.data && x.data.name) || x.name || '');
+  b = list.find((x) => nm(x).toLowerCase() === 'atama') || list.find((x) => nm(x).toLowerCase() === 'head')
+    || list.find((x) => /^(atama|head)/i.test(nm(x)));
+  return b || null;
+}
+
 function attachLookAt(player, cfg, opts) {
   const conf = cfg || {};
   const isBusy = (opts && typeof opts.isBusy === 'function') ? opts.isBusy : null;   // true 인 동안은 시선을 멈추고 뼈를 기본 위치로 둠 (상호작용 코드에 양보)
@@ -1249,12 +1260,25 @@ function attachLookAt(player, cfg, opts) {
   const followRaw = Number.isFinite(conf.follow) ? conf.follow : conf.smooth;
   const follow = Number.isFinite(followRaw) ? followRaw : 8;
   const lockMix = conf.lockMix !== false;
+  // opts.hook: true → 시선 오프셋을 '애니메이션 적용 직후, 월드 변환 직전'에 더합니다. (idle 등이 이 뼈를 키프레임으로 움직이는 리그에서도 따라옴)
+  const hookMode = !!(opts && opts.hook);
+  let hookBone = null, hk = null, hookInstalled = null, warnedNoBone = false;
   let disposed = false, rafId = 0, last = performance.now();
   let base = null;                    // 뼈의 기본(셋업) 로컬 위치
   let wasBusy = false;
   const look = { x: 0, y: 0 };        // 현재 "월드 단위" 오프셋 (main.js 의 ch.look)
   const appliedLocal = { x: 0, y: 0 }; // 뼈 pose 에 실제로 더해 둔 로컬 오프셋 (판정 영역 계산 때 잠깐 빼기 위해 기록)
   const appliedWorld = { x: 0, y: 0 }; // 위의 월드 단위 값 (이펙트 위치 보정용)
+  // hookMode: 애니메이션이 방금 써 둔 값(또는 우리가 지난 프레임에 더해 둔 값의 원래 기준) 위에 오프셋을 더합니다.
+  function applyHook() {
+    const bone = hookBone;
+    if (!bone || disposed) return;
+    const pose = mainBonePose(bone);
+    let bx, by;
+    if (hk && pose.x === hk.wX && pose.y === hk.wY) { bx = hk.bX; by = hk.bY; } else { bx = pose.x; by = pose.y; }
+    pose.x = bx + appliedLocal.x; pose.y = by + appliedLocal.y;
+    hk = { bX: bx, bY: by, wX: pose.x, wY: pose.y };
+  }
   function frame(now) {
     if (disposed) return;
     rafId = requestAnimationFrame(frame);
@@ -1264,10 +1288,20 @@ function attachLookAt(player, cfg, opts) {
       if (player.paused) return;
       const skeleton = player.skeleton;
       if (!skeleton) return;
-      const bone = skeleton.findBone(boneName);
-      if (!bone) return;
+      const bone = findLookBone(skeleton, boneName);
+      if (!bone) {
+        if (!warnedNoBone) { warnedNoBone = true; console.warn('[lookAt] 시선 뼈를 못 찾았어요:', boneName, '— 이 스켈레톤의 뼈 이름:', skeleton.bones.map((b) => (b.data && b.data.name) || b.name).join(', ')); }
+        return;
+      }
       const pose = mainBonePose(bone);
-      if (lockMix) lockLookConstraintMix(skeleton, boneName);
+      if (lockMix) lockLookConstraintMix(skeleton, (bone.data && bone.data.name) || boneName);
+      if (hookMode && !hookInstalled && typeof skeleton.updateWorldTransform === 'function') {
+        const orig = skeleton.updateWorldTransform;
+        const wrapper = function () { try { applyHook(); } catch (err) { /* noop */ } return orig.apply(this, arguments); };
+        skeleton.updateWorldTransform = wrapper;
+        hookInstalled = { skeleton, orig, wrapper };
+      }
+      hookBone = bone;
       if (!base) {
         const sp = bone.data && bone.data.setupPose;
         base = { x: Number.isFinite(sp && sp.x) ? sp.x : pose.x, y: Number.isFinite(sp && sp.y) ? sp.y : pose.y };
@@ -1283,7 +1317,7 @@ function attachLookAt(player, cfg, opts) {
       if (busy) {
         // 상호작용 중엔 시선이 뼈를 건드리지 않습니다. (빨간 점 드래그·스프링 복귀·쓰다듬기 모션이 뼈를 쓰는 중)
         // 진입하는 첫 프레임에만 시선 오프셋을 걷어 기본 위치로 돌려놓고, 그 뒤로는 손대지 않습니다. 끝나면 0 근처에서 부드럽게 재개.
-        if (!wasBusy) { pose.x = base.x; pose.y = base.y; wasBusy = true; }
+        if (!wasBusy) { if (!hookMode) { pose.x = base.x; pose.y = base.y; } wasBusy = true; }
         appliedLocal.x = appliedLocal.y = appliedWorld.x = appliedWorld.y = 0;
         return;
       }
@@ -1295,15 +1329,18 @@ function attachLookAt(player, cfg, opts) {
         const det = m.a * m.d - m.b * m.c;
         if (Math.abs(det) > 1e-8) { lx = (m.d * look.x - m.b * look.y) / det; ly = (-m.c * look.x + m.a * look.y) / det; }
       }
-      pose.x = base.x + lx;
-      pose.y = base.y + ly;
+      if (!hookMode) { pose.x = base.x + lx; pose.y = base.y + ly; }   // hookMode 에서는 applyHook 이 더합니다
       appliedLocal.x = lx; appliedLocal.y = ly;
       appliedWorld.x = look.x; appliedWorld.y = look.y;
     } catch (err) { /* noop */ }
   }
   rafId = requestAnimationFrame(frame);
   return {
-    dispose() { disposed = true; cancelAnimationFrame(rafId); },
+    dispose() {
+      disposed = true; cancelAnimationFrame(rafId);
+      if (hookInstalled && hookInstalled.skeleton.updateWorldTransform === hookInstalled.wrapper) hookInstalled.skeleton.updateWorldTransform = hookInstalled.orig;
+      hookInstalled = null;
+    },
     // 시선 오프셋을 잠깐 뺀 상태(= main.js 처럼 시선이 움직이기 '전' 포즈)로 fn 을 실행합니다. 판정 영역(바운딩박스) 계산용.
     withNeutralLook(fn) {
       const skeleton = player.skeleton;
@@ -1482,7 +1519,7 @@ function createCompanionLayers(proj, hostEl, opts) {
         const anims = player.skeleton.data.animations.map((a) => a.name);
         forcePlay(player, startAnim || (anims.includes('idle') ? 'idle' : anims[0]));
         handle.players.push(player);
-        if (proj.lookAt) handle.looks.push(attachLookAt(player, c.lookAt || proj.lookAt));
+        if (proj.lookAt) handle.looks.push(attachLookAt(player, c.lookAt || proj.lookAt, { hook: true }));
         if (o.onReady) o.onReady(player);
       },
       error: function (player, msg) {
@@ -1713,7 +1750,7 @@ async function openWorkModal(i) {
     animation: startAnim || undefined, // 미리 알아낸 이름으로 바로 재생 시작
     viewport: buildProjectViewport(proj),
     showControls: true,
-    controlBones: bones,
+    controlBones: [],   // 빨간 점/볼 당기기는 라이브러리 대신 createModalInteraction 이 직접 처리합니다 (메인 캐릭터와 동일)
     alpha: true,
     backgroundColor: '#00000000',
     premultipliedAlpha: true,
@@ -1738,7 +1775,8 @@ async function openWorkModal(i) {
       suppressStageClickPause(player);
       // 메인 캐릭터와 같은 상호작용(톡/쓰다듬기/볼 당기기)
       if (inter) {
-        workModalInteraction = createModalInteraction(player, inter, modalStageEl, () => workModalAnimNames[workModalAnimIndex] || start);
+        workModalInteraction = createModalInteraction(player, inter, modalStageEl, () => workModalAnimNames[workModalAnimIndex] || start,
+          { lookBone: (proj.lookAt && proj.lookAt.bone) || 'atama', getLook: () => workModalLook });
         if (workModalInteraction && inter.hint && workModalIkHint) { workModalIkHint.textContent = inter.hint; workModalIkHint.style.display = ''; }
       }
     },
@@ -1896,7 +1934,7 @@ function suppressStageClickPause(player) {
 const MODAL_SPRING_STIFFNESS = 620;
 const MODAL_SPRING_DAMPING = 18;
 let workModalInteraction = null;
-function createModalInteraction(player, cfg, layerParent, getIdleName) {
+function createModalInteraction(player, cfg, layerParent, getIdleName, extra) {
   const canvas = player && player.canvas;
   const skeleton = player && player.skeleton;
   const state = player && player.animationState;
@@ -1921,6 +1959,124 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     offsets.set(name, { x: 0, y: 0, vx: 0, vy: 0, baseX: pose.x, baseY: pose.y, dragging: false, active: false });
   });
 
+  // ---------- 메인 캐릭터와 같은 방식: 시선(lookAt)이 더한 만큼 빼고 판정/점을 그림 ----------
+  const lookOffset = (name) => {
+    try {
+      const l = extra && extra.getLook && extra.getLook();
+      if (l && (extra.lookBone || 'atama') === name) return l.getWorldOffset();
+    } catch (err) { /* noop */ }
+    return { x: 0, y: 0 };
+  };
+  const neutralWorld = (name) => {
+    const w = mainBoneWorld(skeleton.findBone(name));
+    if (!w) return null;
+    const lk = lookOffset(name);
+    return { x: w.x - lk.x, y: w.y - lk.y };
+  };
+
+  // ---------- 빨간 점: 라이브러리 대신 직접 그립니다 (머리 점이 마우스를 따라 도망가지 않게) ----------
+  const dots = new Map();
+  controlBones.forEach((name) => {
+    const el = document.createElement('span');
+    el.className = 'main-dot';
+    el.style.background = name === cfg.hitBone ? '#ff6f91' : 'var(--ik)';
+    el.style.display = 'none';
+    layer.appendChild(el);
+    dots.set(name, el);
+  });
+  const updateDots = () => {
+    const renderer = player.sceneRenderer;
+    if (!renderer || !renderer.camera) return;
+    const cr = canvas.getBoundingClientRect(), lr = layer.getBoundingClientRect();
+    const v = new spine.Vector3(0, 0, 0);
+    dots.forEach((el, name) => {
+      const w = neutralWorld(name);
+      if (!w) { el.style.display = 'none'; return; }
+      v.x = skeleton.x + w.x; v.y = skeleton.y + w.y; v.z = 0;
+      renderer.camera.worldToScreen(v, canvas.clientWidth, canvas.clientHeight);
+      el.style.display = '';
+      el.style.left = (v.x + cr.left - lr.left) + 'px';
+      el.style.top = ((canvas.clientHeight - v.y) + cr.top - lr.top) + 'px';
+    });
+  };
+
+  // ---------- 볼 당기기/머리 따라가기: 라이브러리 드래그 대신 직접 (메인과 동일: 모션 값 위에 '커서가 움직인 만큼'을 더함) ----------
+  let drag = null;
+  const springAdd = new Map();
+  const beginDrag = (boneName, p) => {
+    drag = null;
+    springAdd.delete(boneName);
+    const bone = skeleton.findBone(boneName);
+    const world = mainBoneWorld(bone);
+    const cur = mainScreenToWorld(player, p.x, p.y);
+    if (!bone || !world || !cur) return;
+    drag = { boneName, cx: p.x, cy: p.y, sx: cur.x, sy: cur.y, bX: 0, bY: 0, wX: null, wY: null, lastDX: 0, lastDY: 0, has: false };
+  };
+  const finishDrag = () => {
+    const d = drag;
+    drag = null;
+    if (!d || !d.has) return;
+    springAdd.set(d.boneName, { dx: d.lastDX, dy: d.lastDY, vx: 0, vy: 0, bX: d.bX, bY: d.bY, wX: d.wX, wY: d.wY });
+  };
+  const applySpringAddPose = () => {
+    springAdd.forEach((e, name) => {
+      if (drag && drag.boneName === name) return;
+      const bone = skeleton.findBone(name);
+      if (!bone) return;
+      if (name === cfg.hitBone) { try { lockLookConstraintMix(skeleton, name); } catch (err) { /* noop */ } }
+      const pz = mainBonePose(bone);
+      let bx, by;
+      if (e.wX !== null && pz.x === e.wX && pz.y === e.wY) { bx = e.bX; by = e.bY; } else { bx = pz.x; by = pz.y; }
+      pz.x = bx + e.dx; pz.y = by + e.dy;
+      e.bX = bx; e.bY = by; e.wX = pz.x; e.wY = pz.y;
+    });
+  };
+  const applyDragPose = () => {
+    applySpringAddPose();
+    const d = drag;
+    if (!d) return;
+    const bone = skeleton.findBone(d.boneName);
+    if (!bone) return;
+    const cur = mainScreenToWorld(player, d.cx, d.cy);
+    if (!cur) return;
+    if (d.boneName === cfg.hitBone) { try { lockLookConstraintMix(skeleton, d.boneName); } catch (err) { /* noop */ } }
+    let dx = cur.x - d.sx, dy = cur.y - d.sy;
+    if (bone.parent) {
+      const m = mainBoneWorldMatrix(bone.parent);
+      if (!m) return;
+      const det = m.a * m.d - m.b * m.c;
+      if (Math.abs(det) < 1e-8) return;
+      const ldx = (m.d * dx - m.b * dy) / det, ldy = (-m.c * dx + m.a * dy) / det;
+      dx = ldx; dy = ldy;
+    }
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    const pz = mainBonePose(bone);
+    let bx, by;
+    if (d.wX !== null && pz.x === d.wX && pz.y === d.wY) { bx = d.bX; by = d.bY; } else { bx = pz.x; by = pz.y; }
+    pz.x = bx + dx; pz.y = by + dy;
+    d.bX = bx; d.bY = by; d.wX = pz.x; d.wY = pz.y; d.lastDX = dx; d.lastDY = dy; d.has = true;
+  };
+  const stepSpringAdd = (dt) => {
+    springAdd.forEach((e, name) => {
+      const ax = -MODAL_SPRING_STIFFNESS * e.dx - MODAL_SPRING_DAMPING * e.vx;
+      const ay = -MODAL_SPRING_STIFFNESS * e.dy - MODAL_SPRING_DAMPING * e.vy;
+      e.vx += ax * dt; e.vy += ay * dt;
+      e.dx += e.vx * dt; e.dy += e.vy * dt;
+      if (Math.abs(e.dx) < 0.05 && Math.abs(e.dy) < 0.05 && Math.abs(e.vx) < 0.05 && Math.abs(e.vy) < 0.05) {
+        const b = skeleton.findBone(name);
+        if (b) { const pz = mainBonePose(b); if (e.wX !== null && pz.x === e.wX && pz.y === e.wY) { pz.x = e.bX; pz.y = e.bY; } }
+        springAdd.delete(name);
+      }
+    });
+  };
+  // 매 프레임 '애니메이션 적용 직후, 월드 변환 직전'에 드래그/스프링 값을 더합니다. (메인의 installMainPoseHook 과 같은 방식)
+  const origUWT = skeleton.updateWorldTransform;
+  let uwtWrapper = null;
+  if (typeof origUWT === 'function') {
+    uwtWrapper = function () { try { applyDragPose(); } catch (err) { /* noop */ } return origUWT.apply(this, arguments); };
+    skeleton.updateWorldTransform = uwtWrapper;
+  }
+
   let press = null;          // { x, y, boneName, petting }
   let pullHold = false;
   let petHold = false;
@@ -1940,7 +2096,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       const p = new spine.Vector3(0, 0, 0);
       controlBones.forEach((name) => {
         try {
-          const w = mainBoneWorld(skeleton.findBone(name));
+          const w = neutralWorld(name);
           if (!w) return;
           p.x = skeleton.x + w.x; p.y = skeleton.y + w.y; p.z = 0;
           renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
@@ -2012,7 +2168,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
   const anchor = (boneName) => {
     if (dataSaver) return null;   // 이펙트는 데이터 절약 모드에서만 끕니다
     const renderer = player.sceneRenderer;
-    const w = mainBoneWorld(skeleton.findBone(boneName));
+    const w = neutralWorld(boneName);
     if (!w || !renderer || !renderer.camera) return null;
     const p = new spine.Vector3(skeleton.x + w.x, skeleton.y + w.y, 0);
     renderer.camera.worldToScreen(p, canvas.clientWidth, canvas.clientHeight);
@@ -2101,7 +2257,8 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
     rafId = requestAnimationFrame(loop);
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    if (!player.paused) stepSprings(dt);
+    if (!player.paused) { stepSprings(dt); stepSpringAdd(dt); }
+    updateDots();
   };
   rafId = requestAnimationFrame(loop);
 
@@ -2145,14 +2302,14 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
         startHeartTimer(st);
       }, MAIN_LONG_PRESS_MS);
     }
-    const off = offsets.get(boneName);
-    if (off) off.dragging = true;                          // 드래그 중엔 스프링이 이 뼈를 건드리지 않게
     if (boneName === cfg.dragBone) startPull();            // 볼을 잡고 있는 동안 pull 모션 반복
+    beginDrag(boneName, p);                                // 볼은 당기기, 머리는 쓰다듬는 동안 커서를 따라감 (놓으면 스프링 복귀)
   };
 
   const onPressEnd = (e) => {
     const st = press;
     press = null;
+    finishDrag();   // 마지막으로 따라간 위치를 확정 → 그 자리부터 스프링으로 되돌아옵니다
     if (!st || !st.boneName) {
       // 뼈를 못 잡았어도 남아 있는 상태는 정리합니다.
       if (pullHold) stopPull();
@@ -2207,6 +2364,7 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
       return;
     }
     press.last = p;
+    if (drag) { drag.cx = p.x; drag.cy = p.y; }
     if (press.boneName && press.boneName === cfg.hitBone) {
       if (!press.petting && Math.hypot(p.x - press.x, p.y - press.y) >= MAIN_TAP_MOVE_THRESHOLD) {
         press.petting = true;                              // 정수리를 누른 채 움직이면 쓰다듬기
@@ -2246,13 +2404,13 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
   return {
     // 시선 따라가기(lookAt)가 상호작용에 양보할 때 쓰는 판정: 누르는 중이거나 드래그/스프링 복귀 중이면 true
     isBusy(boneName) {
-      if (press) return true;
-      const o = offsets.get(boneName);
-      return !!(o && (o.dragging || o.active));
+      if (press && press.boneName) return true;
+      return !!drag || springAdd.has(boneName);
     },
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
+      if (uwtWrapper && skeleton.updateWorldTransform === uwtWrapper) skeleton.updateWorldTransform = origUWT;
       canvas.removeEventListener('mousedown', onPressStart);
       canvas.removeEventListener('touchstart', onPressStart);
       window.removeEventListener('mouseup', onPressEnd);
