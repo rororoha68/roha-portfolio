@@ -607,6 +607,22 @@
    ※ viewport는 이 카드에서는 "화면 비율(가로:세로)"만 정하는 데 쓰입니다.
 ------------------------------------------------------------ */
 const PROJECTS = [
+  {
+    title: "오너 캐릭터",
+    category: "개인 작업물 · 캐릭터 애니메이션",
+    year: 2026,
+    description: "2가지 형태의 오너 캐릭터입니다.\n원화, 파츠분리, 모션 구성을 직접 작업했습니다.\n프레임 버퍼를 이용해 머리카락에 반투명하게 눈이 비치는 모습을 살렸습니다.\n화살표로 모션을 넘겨볼 수 있고, 직접 상호작용도 가능합니다.",
+    isDemo: true,
+    badgeType: "personal",
+    jsonUrl: "assets/slime/slime.json",
+    atlasUrl: "assets/slime/slime.atlas",
+    offsetX: 250,   // slime를 오른쪽으로 (스켈레톤 좌표 단위). 간격/겹침은 이 값과 아래 roha offsetX로 조절
+    companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front", offsetX: -250, partialAlpha: { prefix: "ta_", alpha: 0.5 } } ],   // roha를 왼쪽으로
+    lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
+    viewport: { x: -900, y: -350, width: 1800, height: 1400 },   // ★ 보이는 영역이 넓을수록 캐릭터가 작아져요 (가로·세로를 같은 비율로 키우세요). 중심 (0, 350) 기준
+    illustrator: { name: "로하" },
+    controlBones: ["cheek", "atama"]
+  },
     {
     title: "라이브 월페이퍼",
     category: "2차창작 · 라이브 월페이퍼",
@@ -727,23 +743,6 @@ const PROJECTS = [
     illustrator: { name: "산갈치" },
     original: { name: "pop'n music", url: "https://www.konami.com/amusement/video/popn/" },
     controlBones: []
-  },
-// ▼ 스파인 여러 개 + 시선 따라가기 예시 (roha 파일이 준비되면 앞뒤 주석 표시를 지우고 쓰세요. 앞 항목 끝에 쉼표가 있는지 확인)
-  {
-    title: "오너 캐릭터",
-    category: "개인 작업물 · 캐릭터 애니메이션",
-    year: 2026,
-    description: "2가지 형태의 오너 캐릭터입니다.\n원화, 파츠분리, 모션 구성을 직접 작업했습니다.\n프레임 버퍼를 이용해 머리카락에 반투명하게 눈이 비치는 모습을 살렸습니다.\n화살표로 모션을 넘겨볼 수 있고, 직접 상호작용도 가능합니다.",
-    isDemo: true,
-    badgeType: "personal",
-    jsonUrl: "assets/slime/slime.json",
-    atlasUrl: "assets/slime/slime.atlas",
-    offsetX: 250,   // slime를 오른쪽으로 (스켈레톤 좌표 단위). 간격/겹침은 이 값과 아래 roha offsetX로 조절
-    companions: [ { jsonUrl: "assets/roha/roha.json", atlasUrl: "assets/roha/roha.atlas", layer: "front", offsetX: -250, partialAlpha: { prefix: "ta_", alpha: 0.5 } } ],   // roha를 왼쪽으로
-    lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
-    viewport: { x: -650, y: -100, width: 1300, height: 1000 },   // ★ 두 캐릭터가 모두 들어오도록 조절하세요 (옆으로 나란히 서서 가로를 넓힘)
-    illustrator: { name: "로하" },
-    controlBones: ["cheek", "atama"]
   },
   /* ▼ 영상 카드 예시 (Live2D 버튜버 모델 등). 파일을 넣은 뒤 이 블록의 앞뒤 주석 표시를 지우고 쓰세요. (앞 항목 끝에 쉼표가 있는지 확인)
   {
