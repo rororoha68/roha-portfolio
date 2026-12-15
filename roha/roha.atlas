@@ -1,0 +1,607 @@
+roha.png
+size:2048,2048
+filter:Linear,Linear
+pma:true
+L blush
+bounds:1533,2,144,116
+offsets:20,0,164,165
+ahoge O
+bounds:986,474,75,46
+offsets:0,9,77,55
+rotate:90
+arm LMO
+bounds:1897,742,149,137
+offsets:0,0,157,137
+arm RD
+bounds:1141,556,323,275
+offsets:0,0,367,275
+rotate:90
+backhair B
+bounds:2,1133,892,913
+offsets:0,0,943,931
+backhair BR
+bounds:331,467,437,664
+offsets:0,8,437,680
+backhair BRSAO
+bounds:1141,885,222,246
+backhair BRSO
+bounds:1735,3,115,198
+rotate:90
+backhair F
+bounds:770,551,580,369
+offsets:0,121,585,490
+rotate:90
+backhari BL
+bounds:2,466,327,665
+offsets:0,0,412,689
+body D
+bounds:1416,881,465,170
+rotate:90
+coat L
+bounds:1416,1348,370,483
+offsets:46,112,423,634
+rotate:90
+coat LO
+bounds:1001,3,361,469
+offsets:0,0,361,470
+coat RO
+bounds:499,2,463,500
+offsets:0,0,472,500
+rotate:90
+coatband LO
+bounds:1901,1403,233,145
+offsets:0,0,246,166
+rotate:90
+eye LDS1
+bounds:460,4,10,7
+offsets:0,0,10,8
+rotate:90
+eye LDS2
+bounds:487,7,7,7
+offsets:2,0,9,7
+eye LDS3
+bounds:412,4,26,10
+eye LDS4
+bounds:309,3,26,11
+offsets:0,0,27,11
+eye RDS1
+bounds:469,4,10,7
+rotate:90
+eye RDS2
+bounds:478,5,9,7
+rotate:90
+eye RDS3
+bounds:440,4,18,10
+eye RDS4
+bounds:383,4,27,10
+eyebrow L1
+bounds:1990,21,97,54
+rotate:90
+eyebrow R1
+bounds:1224,477,133,53
+offsets:3,0,136,53
+eyebrow R2
+bounds:1224,532,135,22
+eyelashe LD1
+bounds:2014,558,32,54
+offsets:0,0,36,56
+eyeline L1
+bounds:1588,882,51,16
+offsets:1,0,52,19
+eyeline L2
+bounds:1901,1675,43,7
+rotate:90
+eyeline R2
+bounds:337,4,44,10
+hand R
+bounds:1917,1775,129,120
+hand RO
+bounds:1917,1638,135,128
+rotate:90
+leg RD
+bounds:1418,556,323,265
+offsets:0,0,343,265
+rotate:90
+mouth5
+bounds:1641,882,35,16
+neck
+bounds:770,469,80,90
+offsets:0,0,81,90
+rotate:90
+pulpil L1
+bounds:1365,885,37,49
+rotate:90
+shirt LD
+bounds:2,10,305,454
+offsets:21,6,338,461
+shirt RD
+bounds:896,1133,518,498
+offsets:36,1,554,685
+shirt RDO
+bounds:1533,120,513,434
+sideahoge O
+bounds:1897,557,115,55
+sidehair
+bounds:1588,900,310,446
+offsets:56,53,393,532
+sidehair DLS
+bounds:1679,2,54,116
+sidehair DLSO
+bounds:1935,3,53,115
+sidehair L
+bounds:1901,881,144,520
+offsets:14,20,158,550
+sidehair LDO
+bounds:937,474,75,47
+offsets:3,6,82,55
+rotate:90
+sidehair LO
+bounds:1416,1720,140,499
+offsets:0,0,150,499
+rotate:90
+sidehair LSO
+bounds:1365,924,49,207
+sidehair LU
+bounds:1141,1717,221,329
+offsets:4,5,228,334
+sidehair LUS
+bounds:862,471,78,73
+offsets:0,8,78,84
+rotate:90
+sidehair R
+bounds:1364,4,167,550
+offsets:0,15,169,565
+sidehair RO
+bounds:1364,1862,184,551
+offsets:3,0,190,551
+rotate:90
+sidehair RUO
+bounds:1685,556,210,323
+sidehair RUS
+bounds:1034,475,74,68
+offsets:15,5,89,73
+rotate:90
+sidehair S
+bounds:1104,477,118,72
+offsets:8,1,131,77
+tirangle2 O
+bounds:1917,1897,149,129
+offsets:3,0,152,129
+rotate:90
+triangle2
+bounds:1897,614,149,126
+offsets:2,0,157,126
+zipper LO
+bounds:309,16,188,448
+offsets:0,0,191,451
+zipper M
+bounds:1685,881,17,25
+offsets:28,1,50,31
+rotate:90
+zipper O
+bounds:896,1633,243,413
+
+roha_2.png
+size:2048,2048
+filter:Linear,Linear
+pma:true
+R blush
+bounds:1688,884,168,115
+offsets:0,17,215,203
+ahoge
+bounds:1887,578,199,159
+offsets:50,22,276,181
+rotate:90
+arm LD
+bounds:1312,1240,292,273
+offsets:17,0,309,273
+rotate:90
+arm LDO
+bounds:1404,1753,293,274
+offsets:5,0,298,274
+rotate:90
+arm LM
+bounds:1587,1294,140,134
+rotate:90
+arm LU
+bounds:1159,866,169,206
+offsets:8,0,189,216
+arm RM
+bounds:1887,424,159,152
+arm RO
+bounds:275,197,427,337
+offsets:1,0,436,337
+rotate:90
+arm RU
+bounds:1688,524,253,197
+rotate:90
+armband L
+bounds:1104,1534,164,156
+offsets:7,0,171,156
+rotate:90
+armband LO
+bounds:1858,6,165,161
+offsets:0,0,177,161
+rotate:90
+armband RO
+bounds:1688,244,126,181
+backhair BLS
+bounds:1047,4,162,230
+offsets:0,1,163,231
+backhair BLSA
+bounds:1858,173,144,179
+rotate:90
+backhair BLSAO
+bounds:2,3,131,176
+backhair BLSO
+bounds:135,5,170,174
+offsets:0,1,171,175
+backhair BRO
+bounds:1587,1202,90,134
+rotate:90
+backhair BRS
+bounds:838,218,140,257
+offsets:8,0,169,271
+backhair BRSA
+bounds:1723,1083,243,283
+rotate:90
+backhair MO
+bounds:1452,601,185,234
+rotate:90
+backhari BLO
+bounds:1130,1702,41,109
+rotate:90
+body DO
+bounds:2,1061,471,175
+rotate:90
+botton1
+bounds:597,1115,24,24
+offsets:1,1,26,27
+botton1 O
+bounds:535,1072,25,21
+rotate:90
+botton2
+bounds:331,1064,29,27
+offsets:1,0,31,30
+rotate:90
+botton2 O
+bounds:304,1063,30,25
+offsets:0,0,31,25
+rotate:90
+botton3
+bounds:434,1063,34,33
+offsets:0,0,35,34
+rotate:90
+botton3 O
+bounds:238,1062,34,31
+botton4
+bounds:274,1063,30,28
+offsets:1,1,31,30
+rotate:90
+botton4 O
+bounds:507,1069,28,26
+rotate:90
+coat R
+bounds:2,1534,468,512
+offsets:38,377,546,904
+coatband L
+bounds:1211,6,228,147
+offsets:0,3,229,154
+rotate:90
+coatband R
+bounds:1130,1745,301,272
+offsets:1,0,302,272
+rotate:90
+coatband RO
+bounds:1034,1228,304,276
+offsets:2,0,310,276
+rotate:90
+ear O
+bounds:472,1534,102,141
+rotate:90
+eye LD1
+bounds:2017,1793,92,23
+offsets:0,1,96,24
+rotate:90
+eye RD1
+bounds:2013,1558,97,19
+rotate:90
+eyebrow L2
+bounds:2017,1657,134,20
+rotate:90
+eyelashe L2
+bounds:846,477,147,49
+offsets:1,3,148,52
+rotate:90
+eyelashe R2
+bounds:1960,1724,161,55
+offsets:0,3,161,58
+rotate:90
+eyelashe RD1
+bounds:558,1062,36,71
+rotate:90
+eyelashe RU1
+bounds:1960,1887,159,86
+rotate:90
+eyeline R1
+bounds:869,1157,57,15
+rotate:90
+face
+bounds:270,626,434,390
+offsets:0,16,465,407
+rotate:90
+face O
+bounds:2,618,441,266
+offsets:0,2,441,268
+rotate:90
+faceline
+bounds:2,181,435,271
+rotate:90
+finger L
+bounds:360,1063,34,72
+rotate:90
+foot L
+bounds:1330,1029,255,209
+foot LO
+bounds:1586,792,207,45
+rotate:90
+foot R
+bounds:1360,4,234,251
+rotate:90
+foot RO
+bounds:1159,743,121,168
+offsets:0,0,121,169
+rotate:90
+fronthair
+bounds:711,1658,388,123
+offsets:0,0,388,134
+rotate:90
+fronthair LO
+bounds:1159,521,87,220
+fronthair M
+bounds:1330,788,239,254
+offsets:108,18,565,320
+rotate:90
+fronthair R
+bounds:1262,1534,209,292
+offsets:71,0,352,292
+rotate:90
+fronthair RO
+bounds:1727,1631,126,231
+rotate:90
+glasses
+bounds:614,209,415,222
+rotate:90
+hood B
+bounds:1723,1328,287,103
+offsets:0,1,288,104
+hood LO
+bounds:662,626,118,137
+rotate:90
+hood RB
+bounds:1587,1436,137,96
+offsets:101,98,238,197
+hood RF
+bounds:1587,1001,199,132
+offsets:23,32,222,178
+rotate:90
+hood RO
+bounds:839,1534,263,164
+offsets:2,4,266,176
+kara L
+bounds:1633,910,49,89
+offsets:0,15,51,117
+kara LO
+bounds:1960,1633,51,89
+leg LD
+bounds:915,519,242,233
+offsets:0,5,252,258
+leg LDO
+bounds:1613,3,243,239
+offsets:107,0,350,392
+leg LMO
+bounds:1114,1074,214,152
+leg LU
+bounds:1680,1759,287,278
+offsets:0,228,298,506
+rotate:90
+leg LUO
+bounds:980,236,281,245
+offsets:0,149,346,394
+rotate:90
+leg RDO
+bounds:894,754,317,263
+rotate:90
+leg RM
+bounds:1858,779,185,187
+rotate:90
+leg RMO
+bounds:307,2,195,193
+offsets:0,0,201,203
+leg RUO
+bounds:1417,244,277,269
+rotate:90
+mouth1
+bounds:699,1069,85,70
+offsets:0,1,85,73
+mouth2
+bounds:849,1148,66,18
+offsets:0,0,66,21
+rotate:90
+mouth3
+bounds:1080,1105,51,21
+rotate:90
+mouth4
+bounds:211,1061,25,32
+neck O
+bounds:1688,427,88,95
+offsets:0,0,88,96
+patch O
+bounds:504,2,193,121
+rotate:90
+pocket L
+bounds:1248,523,202,218
+offsets:0,0,225,241
+pocket LO
+bounds:627,3,204,217
+rotate:90
+pocket R
+bounds:1227,240,279,188
+offsets:1,0,281,188
+rotate:90
+pocket RO
+bounds:1727,1433,284,196
+offsets:6,3,290,199
+pulpil R1
+bounds:547,1100,39,48
+rotate:90
+shirt LDO
+bounds:547,1141,300,391
+shirt LU
+bounds:846,7,199,209
+offsets:0,393,222,621
+shirt RU
+bounds:662,746,320,230
+offsets:0,0,320,261
+rotate:90
+shirt RUO
+bounds:1556,1534,169,217
+sidehair DL
+bounds:1688,784,98,168
+offsets:0,32,108,200
+rotate:90
+sidehair LD
+bounds:738,1534,99,122
+sidehair LS
+bounds:886,1158,56,226
+rotate:90
+sidehair LSOO
+bounds:849,1073,66,229
+offsets:0,0,66,230
+rotate:90
+sidehair LUO
+bounds:849,1216,183,316
+offsets:0,0,183,320
+sidehair LUSO
+bounds:631,1068,71,66
+offsets:0,0,78,77
+rotate:90
+sidehair O
+bounds:350,1099,195,433
+offsets:0,0,203,433
+sidehair RS
+bounds:1858,966,115,188
+rotate:90
+sidehair RSO
+bounds:801,626,118,112
+rotate:90
+sidehair RSOO
+bounds:615,1535,121,101
+offsets:0,0,127,102
+sidehair RU
+bounds:836,1700,292,346
+sidehair RUSO
+bounds:786,1069,61,70
+sidehair SSO
+bounds:1858,319,103,186
+rotate:90
+zipper
+bounds:472,1638,237,408
+offsets:0,0,237,409
+zipper B
+bounds:179,1061,32,30
+offsets:20,0,53,30
+rotate:90
+zipper BO
+bounds:469,1064,36,33
+offsets:0,0,42,33
+zipper F
+bounds:1633,816,45,44
+offsets:16,12,61,64
+zipper FO
+bounds:1633,862,49,46
+zipper L
+bounds:179,1095,169,437
+offsets:0,0,170,438
+
+roha_3.png
+size:1938,331
+filter:Linear,Linear
+pma:true
+arm LUO
+bounds:803,127,161,202
+armband R
+bounds:1004,3,131,191
+offsets:3,3,147,198
+rotate:90
+backhair M
+bounds:428,102,223,227
+offsets:0,0,228,229
+ear
+bounds:1454,39,104,144
+offsets:14,0,118,163
+eye L1
+bounds:428,6,94,118
+offsets:0,0,95,118
+rotate:90
+eye R1
+bounds:1560,58,104,125
+eyelashel LU1
+bounds:1204,164,165,87
+offsets:0,3,165,90
+rotate:90
+fronthair L
+bounds:272,78,154,251
+offsets:0,28,565,281
+hand L
+bounds:855,2,123,147
+rotate:90
+hood L
+bounds:714,3,117,139
+offsets:14,5,131,144
+rotate:90
+kara R
+bounds:1821,103,113,112
+offsets:21,114,176,255
+kara RO
+bounds:1821,217,115,112
+leg LM
+bounds:653,122,207,148
+rotate:90
+leg RU
+bounds:2,55,268,274
+offsets:18,0,286,274
+patch
+bounds:1082,139,190,120
+offsets:0,0,190,123
+rotate:90
+sideahoge
+bounds:1446,185,144,141
+offsets:4,0,148,141
+rotate:90
+sidehair DLO
+bounds:548,10,90,164
+offsets:0,0,90,175
+rotate:90
+sidehair SS
+bounds:966,136,114,193
+tirangle4
+bounds:1666,82,121,121
+offsets:5,30,126,151
+triangle1
+bounds:1715,210,119,104
+offsets:0,86,119,190
+rotate:90
+triangle1 O
+bounds:1197,11,126,105
+offsets:0,0,130,105
+rotate:90
+triangle3 O
+bounds:1304,11,157,148
+rotate:90
+triangle4 O
+bounds:1589,205,124,124
+trigangle3
+bounds:1293,170,159,151
+offsets:0,0,165,151
+rotate:90
