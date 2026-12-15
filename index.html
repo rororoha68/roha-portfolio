@@ -621,7 +621,21 @@ const PROJECTS = [
     lookAt: { bone: "atama", rangeX: 150, rangeY: 100 },
     viewport: { x: -1800, y: -120, width: 3378, height: 1900 },   // ★ 다른 카드와 같은 16:9 비율 유지(width = height × 16/9). 머리가 잘리면 height를 키우고 width도 같은 비율로 키우세요(예: 2000 / 3556, x는 -1890). 보이는 영역이 넓을수록 캐릭터가 작아져요
     illustrator: { name: "로하" },
-    controlBones: ["cheek", "atama"]
+    controlBones: ["cheek", "atama"],
+    // ★ 크게보기 상호작용(메인 캐릭터와 동일, 슬라임만 반응 · roha는 모션만 재생)
+    //   atama(정수리) 톡 = hit → hit_end + 별 / atama 누른 채 움직이기 = pet_idle → pet_end + 하트
+    //   cheek(볼) 잡고 있는 동안 = pull_idle, 놓으면 pull_end + 스프링으로 제자리 복귀
+    interaction: {
+      dragBone: "cheek",
+      hitBone: "atama",
+      hitAnimation: "hit",
+      angryAnimation: "hit_end",
+      releaseAnimation: "pull_end",
+      pullAnimation: "pull_idle",
+      petAnimation: "pet_idle",
+      petEndAnimation: "pet_end",
+      hint: "🖱️ 머리(빨간 점)를 톡 치거나 쓰다듬고, 볼(빨간 점)을 잡아당겨 보세요"
+    }
   },
     {
     title: "라이브 월페이퍼",
@@ -1707,7 +1721,12 @@ async function openWorkModal(i) {
       const anims = player.skeleton.data.animations.map(a => a.name);
       const start = startAnim || (anims.includes('idle') ? 'idle' : anims[0]);
       forcePlay(player, start);
-      if (proj.lookAt) workModalLook = attachLookAt(player, proj.lookAt);   // 마우스 시선 따라가기 (옵션)
+      if (proj.lookAt) {   // 마우스 시선 따라가기 (옵션): 톡/쓰다듬기/볼 당기기 중에는 상호작용에 양보합니다.
+        const lookBone = proj.lookAt.bone || 'atama';
+        workModalLook = attachLookAt(player, proj.lookAt, {
+          isBusy: () => !!(workModalInteraction && workModalInteraction.isBusy(lookBone))
+        });
+      }
       workModalAnimNames = anims;
       workModalAnimIndex = Math.max(0, anims.indexOf(start));
       // ‹› 화살표는 "넘겨볼 모션"이 2개 이상일 때만 보여줍니다.
@@ -2225,6 +2244,12 @@ function createModalInteraction(player, cfg, layerParent, getIdleName) {
   window.addEventListener('blur', onBlur);
 
   return {
+    // 시선 따라가기(lookAt)가 상호작용에 양보할 때 쓰는 판정: 누르는 중이거나 드래그/스프링 복귀 중이면 true
+    isBusy(boneName) {
+      if (press) return true;
+      const o = offsets.get(boneName);
+      return !!(o && (o.dragging || o.active));
+    },
     dispose() {
       disposed = true;
       cancelAnimationFrame(rafId);
