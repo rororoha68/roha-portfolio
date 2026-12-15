@@ -1323,6 +1323,8 @@ function makePartialAlphaHooks(cfg) {
   const prefix = (cfg && cfg.prefix) || '';   // 슬롯 이름이 이 접두어로 시작하면 그룹에 포함 (예: "ta_")
   const alpha = (cfg && Number.isFinite(cfg.alpha)) ? cfg.alpha : 0.5;
   let gl = null, fbo = null, quad = null;
+  // 4.3 런타임은 슬롯 색을 slot.appliedPose.color 에 둡니다. (4.2 이하는 slot.color)
+  const col = (s) => (s.appliedPose || s).color;
   let group = null, saved = null, active = false, warned = false;
 
   function compile(type, code) {
@@ -1384,9 +1386,9 @@ function makePartialAlphaHooks(cfg) {
         if (W < 1 || H < 1) return;
         ensureFbo(W, H);
 
-        saved = skel.slots.map((s) => s.color.a);
+        saved = skel.slots.map((s) => col(s).a);
         // 1) 그룹 슬롯만 프레임버퍼에 불투명하게 그림 (파츠끼리는 여기서 먼저 합쳐짐)
-        skel.slots.forEach((s, i) => { s.color.a = group.has(s) ? saved[i] : 0; });
+        skel.slots.forEach((s, i) => { col(s).a = group.has(s) ? saved[i] : 0; });
         gl.bindFramebuffer(gl.FRAMEBUFFER, fbo.fb);
         gl.viewport(0, 0, W, H);
         gl.clearColor(0, 0, 0, 0);
@@ -1396,7 +1398,7 @@ function makePartialAlphaHooks(cfg) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
         gl.viewport(0, 0, W, H);
         // 2) 플레이어의 본 그리기에서는 그룹을 빼고 그리도록 숨김
-        skel.slots.forEach((s, i) => { s.color.a = group.has(s) ? 0 : saved[i]; });
+        skel.slots.forEach((s, i) => { col(s).a = group.has(s) ? 0 : saved[i]; });
         active = true;
       } catch (err) {
         console.error('[partialAlpha] 오류:', err);
@@ -1409,7 +1411,7 @@ function makePartialAlphaHooks(cfg) {
       active = false;
       try {
         const skel = player.skeleton;
-        skel.slots.forEach((s, i) => { s.color.a = saved[i]; });
+        skel.slots.forEach((s, i) => { col(s).a = saved[i]; });
         gl.useProgram(quad.prog);
         gl.bindBuffer(gl.ARRAY_BUFFER, quad.buf);
         gl.enableVertexAttribArray(quad.loc);
