@@ -512,6 +512,7 @@
         <p class="work-modal-desc" id="work-modal-desc"></p>
       </div>
       <div class="work-modal-actions">
+        <button type="button" class="work-modal-download" id="work-modal-viewtoggle" hidden></button>
         <a class="work-modal-download" id="work-modal-sitelink" href="#" target="_blank" rel="noopener" hidden>사이트로 이동</a>
         <a class="work-modal-download" id="work-modal-download" href="#" target="_blank" rel="noopener" hidden>⬇ 월페이퍼 다운로드</a>
         <button class="work-modal-close" id="work-modal-close" aria-label="닫기">✕</button>
@@ -637,6 +638,22 @@ const PROJECTS = [
       hint: "🖱️ 머리(빨간 점)를 톡 치거나 쓰다듬고, 볼(빨간 점)을 잡아당겨 보세요"
     }
   },
+  {
+    title: "단체 일러스트",
+    category: "2차창작 · 스파인+애프터이펙트",
+    year: 2026,
+    description: "스파인으로 애니메이션을 만들고 애프터이펙트로 후보정했습니다.\n위의 버튼으로 완성 영상과 Spine 원본을 비교할 수 있습니다.",
+    isDemo: true,
+    badgeType: "fanart",
+    videoUrl: "assets/crsm/crsm.mp4",
+    posterUrl: "assets/crsm/poster.jpg",
+    jsonUrl: "assets/crsm/CRSM.json",
+    atlasUrl: "assets/crsm/CRSM.atlas",
+    viewport: { x: -1530, y: 98, width: 3200, height: 1500 },  // 영상과 같은 구도
+    illustrator: { name: "프링글스", url: "https://x.com/BABY__SHEEP" },
+    original: { name: "카리스마 (Dazed CO., LTD.)", url: "https://charisma-house.com/" },
+    controlBones: []
+  },
     {
     title: "라이브 월페이퍼",
     category: "2차창작 · 라이브 월페이퍼",
@@ -651,7 +668,7 @@ const PROJECTS = [
     viewport: { x: -960, y: -540, width: 1920, height: 1080, debugRender: false },
     // CUSTOMIZE: 외주는 클라이언트 동의 없이 공개하면 안 되니, 계약서에
     // 포트폴리오 게재 조항이 있는지 꼭 확인하세요.
-    illustrator: { name: "로하" },
+    illustrator: { name: "로하", url: "https://x.com/BABY__SHEEP" },
     original: { name: "트릭컬 리바이브 (에피드 게임즈)", url: "https://trickcal.com/" },
     controlBones: []
   },
@@ -1676,7 +1693,7 @@ function resumeBackgroundCards() {
   liveRefs.forEach((ref, idx) => { maybeLoadCard(idx); applyCardState(idx); });   // 화면 밖 카드는 계속 멈춰 있음
 }
 
-async function openWorkModal(i) {
+async function openWorkModal(i, view = 'video') {
   const proj = PROJECTS[i];
   if (!proj.isDemo || proj.linkUrl || (!proj.embedUrl && !proj.videoUrl && !window.spine)) return;
 
@@ -1718,8 +1735,14 @@ async function openWorkModal(i) {
   }
 
   // 월페이퍼 엔진용 웹 월페이퍼: Spine Player 대신 iframe으로 그대로 띄웁니다.
-  workModalPlayerEl.style.display = (proj.embedUrl || proj.videoUrl) ? 'none' : '';
-  if (proj.videoUrl) { openVideoInModal(proj, modalStageEl); return; }
+  // 영상 + Spine 파일이 둘 다 있으면 [완성 영상] ↔ [Spine 원본] 전환 버튼 표시
+  const showVideo = !!proj.videoUrl && view !== 'spine';
+  const toggle = document.getElementById('work-modal-viewtoggle');
+  toggle.hidden = !(proj.videoUrl && proj.jsonUrl);
+  toggle.textContent = showVideo ? 'Spine 원본 보기' : '완성 영상 보기';
+  toggle.onclick = () => { closeWorkModal(); openWorkModal(i, showVideo ? 'spine' : 'video'); };
+  workModalPlayerEl.style.display = (proj.embedUrl || showVideo) ? 'none' : '';
+  if (showVideo) { openVideoInModal(proj, modalStageEl); return; }
   if (proj.embedUrl) { openEmbedInModal(i, proj, modalStageEl); return; }
 
   // ★ 요청 반영: 모달에서도 상호작용이 되도록, PROJECTS의 controlBones에 적어둔 뼈마다
