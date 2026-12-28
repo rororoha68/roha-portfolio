@@ -304,6 +304,8 @@
   .work-modal-actions{ display: flex; align-items: center; gap: 10px; flex: none; }
   .work-modal-download{ display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; color: var(--bone); text-decoration: none; border: 1px solid var(--bone); border-radius: 999px; padding: 7px 14px; white-space: nowrap; transition: background .2s, color .2s; }
   .work-modal-download:hover{ background: var(--bone); color: var(--bg); }
+  button.work-modal-download{ background: transparent; cursor: pointer; line-height: inherit; }
+  button.work-modal-download:hover{ background: var(--bone); color: var(--bg); }
   .work-modal-download[hidden]{ display: none; }
   .work-modal-download.is-locked{ opacity: .6; border-style: dashed; cursor: default; pointer-events: none; }
   .work-modal-ik-hint{ position: absolute; left: 16px; bottom: 16px; z-index: 6; font-family: var(--mono); font-size: 11.5px; color: var(--ik); background: rgba(10,12,13,0.6); border: 1px solid var(--ik); padding: 6px 12px; border-radius: 999px; pointer-events: none; display: none; }
@@ -639,10 +641,10 @@ const PROJECTS = [
     }
   },
   {
-    title: "단체 일러스트",
-    category: "2차창작 · 스파인+애프터이펙트",
+    title: "파티 일러스트",
+    category: "2차창작 · Spine + After Effects",
     year: 2026,
-    description: "스파인으로 애니메이션을 만들고 애프터이펙트로 후보정했습니다.\n위의 버튼으로 완성 영상과 Spine 원본을 비교할 수 있습니다.",
+    description: "Spine으로 애니메이션을 만들고 After Effects로 후보정했습니다.\n위의 버튼으로 완성 영상과 Spine 원본을 비교할 수 있습니다.",
     isDemo: true,
     badgeType: "fanart",
     videoUrl: "assets/crsm/crsm.mp4",
@@ -650,8 +652,7 @@ const PROJECTS = [
     jsonUrl: "assets/crsm/CRSM.json",
     atlasUrl: "assets/crsm/CRSM.atlas",
     viewport: { x: -1530, y: 98, width: 3200, height: 1500 },  // 영상과 같은 구도
-    illustrator: { name: "프링글스", url: "https://x.com/BABY__SHEEP" },
-    original: { name: "카리스마 (Dazed CO., LTD.)", url: "https://charisma-house.com/" },
+    illustrator: { name: "로하" },
     controlBones: []
   },
     {
@@ -668,7 +669,7 @@ const PROJECTS = [
     viewport: { x: -960, y: -540, width: 1920, height: 1080, debugRender: false },
     // CUSTOMIZE: 외주는 클라이언트 동의 없이 공개하면 안 되니, 계약서에
     // 포트폴리오 게재 조항이 있는지 꼭 확인하세요.
-    illustrator: { name: "로하", url: "https://x.com/BABY__SHEEP" },
+    illustrator: { name: "로하" },
     original: { name: "트릭컬 리바이브 (에피드 게임즈)", url: "https://trickcal.com/" },
     controlBones: []
   },
