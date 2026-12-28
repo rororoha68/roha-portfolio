@@ -1,0 +1,650 @@
+CRSM.png
+size:2800,2800
+filter:Linear,Linear
+pma:true
+A감오레이어 255
+bounds:1839,905,56,32
+rotate:90
+A감오른눈썹 2
+bounds:2662,2,99,51
+A오오른눈썹
+bounds:2662,2,99,51
+A겉옷뒤
+bounds:1441,1221,773,828
+rotate:90
+A두상
+bounds:2479,937,318,359
+A목
+bounds:2551,55,255,246
+rotate:90
+A몸통 5 3
+bounds:374,1215,598,267
+rotate:90
+A몸통안
+bounds:1731,312,829,591
+offsets:0,0,2377,591
+A봉
+bounds:2,1196,370,1602
+offsets:1,0,371,1602
+A오른다리1
+bounds:2,138,1056,501
+rotate:90
+A오른손 2 3 2
+bounds:1441,1998,417,215
+rotate:90
+A오안광
+bounds:2537,906,29,23
+rotate:90
+A오윗눈
+bounds:1873,906,105,55
+A왼눈썹
+bounds:2183,916,85,45
+A왼다리1
+bounds:2127,2120,678,667
+rotate:90
+A왼속눈썹
+bounds:1658,2317,71,40
+A왼쌍꺼풀
+bounds:528,1197,47,16
+F검지
+bounds:2551,2,109,51
+F검지1
+bounds:1375,1301,104,63
+rotate:90
+F두상
+bounds:2482,1446,316,397
+F몸통
+bounds:374,1815,611,983
+F오눈매
+bounds:1658,2359,71,56
+F오눈썹
+bounds:1375,1407,64,30
+F오안광
+bounds:374,1196,17,9
+rotate:90
+F오흰자
+bounds:2479,905,56,30
+F왼손
+bounds:2127,2,308,422
+offsets:77,0,385,435
+rotate:90
+F왼안광 6
+bounds:878,1203,58,13
+F입
+bounds:976,1197,51,6
+F중지
+bounds:457,7,129,47
+offsets:4,0,133,47
+rotate:90
+I앞머리
+bounds:2481,1298,146,316
+rotate:90
+I오검지
+bounds:2078,906,55,53
+rotate:90
+I오눈썹
+bounds:805,1198,43,18
+I오엄지
+bounds:1980,906,96,55
+I왼아랫눈
+bounds:976,1205,61,11
+offsets:7,0,68,16
+I이오리오른팔 3 3 2
+bounds:1171,1472,205,267
+rotate:90
+I장식
+bounds:1731,1996,393,169
+I장식 4
+bounds:215,5,26,131
+O레이어 210
+bounds:77,5,131,136
+rotate:90
+O오감2
+bounds:1658,2133,70,53
+O오른팔
+bounds:1171,1679,135,268
+rotate:90
+O오른팔안쪽
+bounds:2126,1998,120,356
+rotate:90
+O오흰자
+bounds:2763,2,51,29
+offsets:0,0,52,30
+rotate:90
+O왼감2
+bounds:2665,312,52,37
+rotate:90
+O왼감3
+bounds:736,1198,67,18
+O입
+bounds:938,1204,36,12
+O중간
+bounds:2484,1845,313,273
+O코
+bounds:938,1197,5,9
+offsets:0,1,5,10
+rotate:90
+R두상
+bounds:1441,2417,288,381
+offsets:14,0,302,381
+R레이어 143
+bounds:2271,1734,209,262
+R리카이몸통
+bounds:987,1838,452,960
+R리카이왼팔
+bounds:643,1218,526,595
+R앞머리
+bounds:2271,1531,201,208
+rotate:90
+R오눈매
+bounds:2271,1372,208,157
+R오안광
+bounds:577,1197,16,22
+rotate:90
+R왼눈매
+bounds:2562,312,101,52
+R왼눈썹
+bounds:987,1815,92,21
+R왼안광 2
+bounds:850,1198,18,26
+rotate:90
+R호루라기
+bounds:889,4,225,301
+offsets:0,0,225,310
+rotate:90
+S레이어 83
+bounds:2271,905,206,465
+S레이어 86
+bounds:506,2,227,381
+offsets:0,0,228,393
+rotate:90
+S목
+bounds:1171,1222,248,202
+offsets:3,4,251,206
+rotate:90
+S오른누썹
+bounds:385,1197,87,16
+S오른팔
+bounds:1731,963,537,256
+S오흰자
+bounds:1375,1218,81,61
+offsets:1,0,82,62
+rotate:90
+S왼감은눈
+bounds:2133,907,54,48
+rotate:90
+S왼윗눈 2
+bounds:1731,905,60,56
+S왼흰자 5
+bounds:1793,905,44,56
+S입
+bounds:243,6,112,130
+S찌푸린주름
+bounds:1118,1207,9,24
+rotate:90
+TR몸통
+bounds:505,231,964,641
+rotate:90
+TR술앞
+bounds:2,3,73,133
+offsets:4,0,77,138
+TR아래 4
+bounds:1706,2013,51,23
+rotate:90
+TR옆머리
+bounds:1731,2490,394,308
+TR오안광 4
+bounds:1081,1815,42,21
+TR오흰자
+bounds:1658,1997,67,46
+rotate:90
+TR왼아래
+bounds:609,1200,62,13
+TR왼안광 3
+bounds:474,1197,52,16
+TR재킷 깃1
+bounds:2562,776,159,236
+rotate:90
+TR코
+bounds:601,1197,6,16
+TR토라히메손2
+bounds:1148,231,58,75
+TR토라히메왼팔 2 3
+bounds:2562,366,233,408
+TR토라히메왼팔 3
+bounds:357,6,130,98
+rotate:90
+T두상 컬러
+bounds:1731,2167,321,393
+rotate:90
+T몸통
+bounds:1148,308,581,908
+offsets:0,0,588,908
+T술앞
+bounds:1658,2188,127,70
+rotate:90
+T오눈매 7 2
+bounds:673,1197,61,19
+T왼감은눈
+bounds:2704,332,93,32
+T왼눈썹
+bounds:1125,1816,101,20
+T왼밑
+bounds:1039,1206,77,10
+T입
+bounds:1375,1439,64,31
+T테라뒷머리
+bounds:1731,7,394,299
+T테라앞머리
+bounds:1208,6,300,521
+offsets:0,0,300,527
+rotate:90
+토라히메왼팔 3 2
+bounds:1658,2066,69,65
+
+CRSM_2.png
+size:2800,2799
+filter:Linear,Linear
+pma:true
+A감오속눈썹
+bounds:2533,1181,106,66
+rotate:90
+A뒷머리
+bounds:229,904,465,432
+rotate:90
+A레이어 256
+bounds:1423,55,531,372
+rotate:90
+A몸통 5 2
+bounds:873,2330,467,851
+rotate:90
+A셔츠 깃
+bounds:2,1196,173,168
+rotate:90
+A손1
+bounds:764,19,223,221
+offsets:0,0,224,221
+rotate:90
+A손가락1
+bounds:1519,1980,108,119
+rotate:90
+A손가락2
+bounds:2431,2005,92,104
+offsets:0,3,92,107
+A손가락4
+bounds:2454,1181,77,106
+A양쪽 눈두덩이
+bounds:1514,1411,179,54
+A오 눈동자
+bounds:709,995,36,42
+rotate:90
+A오눈
+bounds:2697,1181,77,39
+A오른다리2
+bounds:1725,1330,581,630
+rotate:90
+A오른손 2 2
+bounds:987,23,396,219
+A오쌍꺼풀
+bounds:993,864,67,43
+A오흰자
+bounds:1640,1980,79,57
+rotate:90
+A왼다리2
+bounds:2275,824,355,521
+rotate:90
+A왼팔
+bounds:2258,207,509,379
+A왼팔 5 2
+bounds:2275,1181,147,80
+rotate:90
+A왼팔1
+bounds:868,1875,213,649
+rotate:90
+A입
+bounds:818,1019,58,47
+rotate:90
+F몸통 5
+bounds:683,1691,183,519
+F소지
+bounds:818,959,58,47
+rotate:90
+F앞머리
+bounds:2,591,174,238
+F약지
+bounds:768,905,89,43
+rotate:90
+F오눈
+bounds:676,35,35,34
+rotate:90
+F오른팍
+bounds:871,2090,238,767
+rotate:90
+F왼눈 3
+bounds:634,29,41,40
+rotate:90
+F왼눈매 8
+bounds:2697,1222,100,65
+F왼눈썹 2
+bounds:2,2,114,36
+F왼팔
+bounds:1679,685,213,560
+rotate:90
+F왼흰자 4
+bounds:1560,1372,80,37
+F콜라 2
+bounds:1431,1371,80,81
+offsets:0,4,80,85
+rotate:90
+F콜라뒤
+bounds:842,2406,79,29
+rotate:90
+F콜라앞
+bounds:1514,1722,90,199
+offsets:0,12,90,216
+rotate:90
+F콜라잔
+bounds:2183,22,128,375
+rotate:90
+I오눈
+bounds:683,2213,25,31
+rotate:90
+I오아랫눈
+bounds:842,2351,28,24
+I오윗눈
+bounds:753,996,63,35
+I오흰자
+bounds:178,596,45,44
+offsets:1,0,52,44
+I왼눈
+bounds:2241,756,37,32
+rotate:90
+I왼눈썹
+bounds:768,1163,97,34
+I왼윗눈
+bounds:118,2,109,36
+I왼흰자
+bounds:992,418,79,42
+rotate:90
+I이오리몸통
+bounds:1726,2250,547,798
+rotate:90
+I이오리오른팔
+bounds:1431,1074,279,295
+I이오리오른팔 3
+bounds:2431,1769,231,367
+rotate:90
+I이오리오른팔 3 3
+bounds:993,748,66,114
+I이오리왼팔
+bounds:2,1765,679,473
+offsets:3,0,682,473
+I입
+bounds:172,1324,54,45
+I장식 3
+bounds:2673,87,118,125
+offsets:0,1,118,126
+rotate:90
+O두상
+bounds:227,590,312,346
+rotate:90
+O레이어 210 3
+bounds:985,909,83,77
+offsets:0,4,83,81
+rotate:90
+O레이어 235
+bounds:2,831,223,363
+O레이어 259
+bounds:2357,1181,95,106
+offsets:0,1,96,107
+O술
+bounds:663,1033,103,164
+offsets:1,0,104,219
+O술뒤
+bounds:723,905,87,43
+offsets:0,0,88,54
+rotate:90
+O술앞
+bounds:867,907,85,116
+offsets:7,0,96,149
+rotate:90
+O앞머리
+bounds:665,1199,175,214
+O오감1
+bounds:1679,990,82,31
+rotate:90
+O오감3
+bounds:842,2262,87,27
+rotate:90
+O오눈
+bounds:2241,795,41,32
+rotate:90
+O오눈두덩이
+bounds:172,1197,51,36
+O오눈매
+bounds:993,577,57,34
+O오눈매 2
+bounds:716,2214,87,24
+O오오세몸톤
+bounds:868,1453,420,644
+rotate:90
+O오오세오른손 2 2
+bounds:2357,1752,68,77
+O오오세왼손 2
+bounds:1797,45,160,305
+offsets:17,0,177,325
+rotate:90
+O왼감1
+bounds:1695,1417,67,22
+rotate:90
+O왼눈 2
+bounds:663,995,44,36
+O왼눈두덩이 2 2
+bounds:172,1235,54,42
+O왼아랫눈
+bounds:842,2212,48,27
+rotate:90
+O왼윗눈
+bounds:178,731,98,47
+rotate:90
+O왼흰자 3
+bounds:1642,1372,76,37
+offsets:0,0,76,38
+R뒷머리
+bounds:1064,664,364,328
+R리카이오른팔 2
+bounds:1431,622,246,450
+R안경
+bounds:2526,2690,271,107
+R오눈
+bounds:805,2214,24,27
+rotate:90
+R오른눈썹
+bounds:1695,1486,88,23
+rotate:90
+R오흰자
+bounds:2104,152,124,152
+rotate:90
+R왼눈
+bounds:842,2377,28,27
+offsets:0,0,30,31
+R왼흰자
+bounds:383,5,77,48
+R입
+bounds:229,3,53,50
+R장식
+bounds:2104,15,77,135
+R중간머리
+bounds:2526,2350,338,259
+rotate:90
+S눈두덩
+bounds:2560,53,152,111
+rotate:90
+S다리 3
+bounds:2,1371,661,392
+S레이어 84
+bounds:1058,244,363,418
+S레이어 90
+bounds:2431,2136,112,93
+rotate:90
+S몸통 2
+bounds:1726,1913,703,335
+S오감은눈
+bounds:1640,2061,84,53
+S오아랫눈
+bounds:992,340,76,41
+rotate:90
+S오윗눈
+bounds:284,4,97,49
+S왼눈썹
+bounds:993,649,34,63
+rotate:90
+S왼아랫눈 2
+bounds:1514,1371,44,38
+S이너
+bounds:2,2487,869,310
+TR 입
+bounds:172,1279,54,43
+offsets:0,0,58,43
+TR두상
+bounds:609,258,333,381
+rotate:90
+TR빈칸막기
+bounds:867,994,562,457
+TR술
+bounds:1519,1814,164,204
+offsets:0,0,164,216
+rotate:90
+TR술뒤
+bounds:818,1079,47,82
+offsets:0,0,47,83
+TR앞머리
+bounds:1640,2116,84,212
+offsets:165,0,249,212
+TR오눈
+bounds:1679,953,31,35
+TR오눈썹
+bounds:992,265,73,39
+rotate:90
+TR오위
+bounds:663,905,87,58
+rotate:90
+TR왼눈
+bounds:2241,718,32,36
+TR왼눈썹
+bounds:2431,2111,93,23
+TR왼위
+bounds:2652,1183,104,43
+rotate:90
+TR왼흰자 입 2
+bounds:992,499,76,44
+offsets:0,0,76,45
+rotate:90
+TR재킷 깃2
+bounds:1514,1576,144,197
+rotate:90
+TR중간머리
+bounds:1797,278,459,405
+TR토라히메뒷통스
+bounds:2357,1289,461,436
+rotate:90
+TR토라히메손1
+bounds:2357,1831,68,80
+TR토라히메손3
+bounds:993,685,66,61
+TR토라히메왼팔 2
+bounds:1712,900,428,561
+rotate:90
+TR토라히메왼팔 2 2
+bounds:2526,2002,258,346
+T귀걸이
+bounds:462,6,47,58
+rotate:90
+T뒷머리 컬러
+bounds:172,55,435,531
+T술
+bounds:665,1415,274,200
+rotate:90
+T술뒤
+bounds:522,9,110,44
+T오눈매 7
+bounds:2241,838,60,32
+rotate:90
+T왼눈
+bounds:813,915,42,44
+rotate:90
+T왼눈매 6
+bounds:1699,1999,60,24
+rotate:90
+T왼손
+bounds:609,72,153,170
+T왼안광 5
+bounds:993,613,59,34
+T왼위
+bounds:2601,1183,104,49
+rotate:90
+T왼팔
+bounds:2,2240,838,245
+T왼흰자
+bounds:178,642,87,47
+rotate:90
+T장식
+bounds:1514,1467,107,179
+rotate:90
+T테라옆머리
+bounds:2275,588,234,513
+rotate:90
+T테라오른팔
+bounds:575,593,416,309
+T테라오른팔 2
+bounds:2,40,168,546
+
+CRSM_3.png
+size:2657,726
+filter:Linear,Linear
+pma:true
+A손가락3
+bounds:313,96,103,108
+offsets:0,0,103,113
+A앞머리
+bounds:2,30,296,309
+offsets:0,7,296,316
+rotate:90
+A중간머리
+bounds:1808,364,421,360
+F뒷머리
+bounds:2,328,396,422
+rotate:90
+I두상
+bounds:1382,5,337,427
+rotate:90
+I옆머이
+bounds:930,337,450,387
+I이오리오른팔 2
+bounds:1226,40,150,295
+offsets:0,0,150,303
+O뒷머리
+bounds:1382,344,424,380
+O오오세오른손 2
+bounds:2155,50,101,109
+rotate:90
+R리카이오른팔
+bounds:2155,153,159,500
+offsets:0,0,179,500
+rotate:90
+S두상 3
+bounds:1811,26,342,336
+S레이어 82
+bounds:885,2,339,333
+S레이어 91
+bounds:2231,314,360,410
+S레이어 92
+bounds:426,20,315,457
+rotate:90
+TR땀
+bounds:313,206,120,111
+rotate:90
+TR토라히메오른팔 2
+bounds:426,337,387,502
+offsets:0,0,387,538
+rotate:90
